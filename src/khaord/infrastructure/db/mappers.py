@@ -1,0 +1,120 @@
+from khaord.domain.project import Project, ProjectStatus
+from khaord.domain.requirement_set import RequirementSet, RequirementSetStatus
+from khaord.domain.run import Run, RunStatus
+from khaord.domain.user import User
+from khaord.infrastructure.db.models import (
+    ProjectModel,
+    RequirementSetModel,
+    RunModel,
+    UserModel,
+)
+
+
+def to_user(row: UserModel) -> User:
+    return User(
+        id=row.id,
+        email=row.email,
+        password_hash=row.password_hash,
+        full_name=row.full_name,
+        is_active=row.is_active,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def to_user_model(user: User) -> UserModel:
+    return UserModel(
+        id=user.id,
+        email=user.email,
+        password_hash=user.password_hash,
+        full_name=user.full_name,
+        is_active=user.is_active,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )
+
+
+def to_project(row: ProjectModel) -> Project:
+    return Project(
+        id=row.id,
+        user_id=row.user_id,
+        name=row.name,
+        idea_description=row.idea_description,
+        status=ProjectStatus(row.status),
+        settings=dict(row.settings or {}),
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def to_project_model(project: Project) -> ProjectModel:
+    return ProjectModel(
+        id=project.id,
+        user_id=project.user_id,
+        name=project.name,
+        idea_description=project.idea_description,
+        status=project.status.value,
+        settings=dict(project.settings),
+        created_at=project.created_at,
+        updated_at=project.updated_at,
+    )
+
+
+def to_requirement_set(row: RequirementSetModel) -> RequirementSet:
+    return RequirementSet(
+        id=row.id,
+        project_id=row.project_id,
+        version=row.version,
+        items=list(row.items or []),
+        status=RequirementSetStatus(row.status),
+        approved_by_user_id=row.approved_by_user_id,
+        approved_at=row.approved_at,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def to_requirement_set_model(requirement_set: RequirementSet) -> RequirementSetModel:
+    return RequirementSetModel(
+        id=requirement_set.id,
+        project_id=requirement_set.project_id,
+        version=requirement_set.version,
+        items=list(requirement_set.items),
+        status=requirement_set.status.value,
+        approved_by_user_id=requirement_set.approved_by_user_id,
+        approved_at=requirement_set.approved_at,
+        created_at=requirement_set.created_at,
+        updated_at=requirement_set.updated_at,
+    )
+
+
+def to_run(row: RunModel) -> Run:
+    return Run(
+        id=row.id,
+        project_id=row.project_id,
+        requirement_set_id=row.requirement_set_id,
+        thread_id=row.thread_id,
+        status=RunStatus(row.status),
+        current_step=row.current_step,
+        error_message=row.error_message,
+        started_at=row.started_at,
+        finished_at=row.finished_at,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def to_run_model(run: Run) -> RunModel:
+    return RunModel(
+        id=run.id,
+        project_id=run.project_id,
+        requirement_set_id=run.requirement_set_id,
+        thread_id=run.thread_id,
+        status=run.status.value,
+        current_step=run.current_step,
+        error_message=run.error_message,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        created_at=run.created_at,
+        updated_at=run.updated_at,
+    )

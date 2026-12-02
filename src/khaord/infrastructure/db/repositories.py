@@ -1,0 +1,118 @@
+from uuid import UUID
+
+from psycopg.errors import UniqueViolation
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from khaord.application.exceptions import EmailAlreadyRegistered
+from khaord.domain.project import Project
+from khaord.domain.requirement_set import RequirementSet
+from khaord.domain.run import Run
+from khaord.domain.user import User
+from khaord.infrastructure.db.mappers import (
+    to_project,
+    to_project_model,
+    to_requirement_set,
+    to_requirement_set_model,
+    to_run,
+    to_run_model,
+    to_user,
+    to_user_model,
+)
+from khaord.infrastructure.db.models import (
+    ProjectModel,
+    RequirementSetModel,
+    RunModel,
+    UserModel,
+)
+
+
+class SqlAlchemyUserRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, user: User) -> User:
+        row = to_user_model(user)
+        self._session.add(row)
+        try:
+            self._session.flush()
+        except IntegrityError as exc:
+            self._session.rollback()
+            if isinstance(exc.orig, UniqueViolation):
+                raise EmailAlreadyRegistered("Email is already registered") from exc
+            raise
+        return to_user(row)
+
+    def get_by_email(self, email: str) -> User | None:
+        row = self._session.scalar(select(UserModel).where(UserModel.email == email))
+        return to_user(row) if row is not None else None
+
+    def get_by_id(self, user_id: UUID) -> User | None:
+        row = self._session.get(UserModel, user_id)
+        return to_user(row) if row is not None else None
+
+
+class SqlAlchemyProjectRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, project: Project) -> Project:
+        row = to_project_model(project)
+        self._session.add(row)
+        self._session.flush()
+        return to_project(row)
+
+    def list_by_user(self, user_id: UUID) -> list[Project]:
+        rows = self._session.scalars(
+            select(ProjectModel)
+            .where(ProjectModel.user_id == user_id)
+            .order_by(ProjectModel.created_at.desc())
+        )
+        return [to_project(row) for row in rows]
+
+
+class SqlAlchemyRequirementSetRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, requirement_set: RequirementSet) -> RequirementSet:
+        row = to_requirement_set_model(requirement_set)
+        self._session.add(row)
+        self._session.flush()
+        return to_requirement_set(row)
+
+    def get_by_id(self, requirement_set_id: UUID) -> RequirementSet | None:
+        row = self._session.get(RequirementSetModel, requirement_set_id)
+        return to_requirement_set(row) if row is not None else None
+
+    def list_by_project(self, project_id: UUID) -> list[RequirementSet]:
+        rows = self._session.scalars(
+            select(RequirementSetModel)
+            .where(RequirementSetModel.project_id == project_id)
+            .order_by(RequirementSetModel.version.desc())
+        )
+        return [to_requirement_set(row) for row in rows]
+
+
+class SqlAlchemyRunRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, run: Run) -> Run:
+        row = to_run_model(run)
+        self._session.add(row)
+        self._session.flush()
+        return to_run(row)
+
+    def get_by_id(self, run_id: UUID) -> Run | None:
+        row = self._session.get(RunModel, run_id)
+        return to_run(row) if row is not None else None
+
+    def list_by_project(self, project_id: UUID) -> list[Run]:
+        rows = self._session.scalars(
+            select(RunModel)
+            .where(RunModel.project_id == project_id)
+            .order_by(RunModel.created_at.desc())
+        )
+        return [to_run(row) for row in rows]

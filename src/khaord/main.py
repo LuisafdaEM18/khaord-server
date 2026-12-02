@@ -1,0 +1,44 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from khaord.api.auth import router as auth_router
+from khaord.api.projects import router as projects_router
+from khaord.config import settings
+from khaord.infrastructure.db.session import engine, init_db
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    init_db()
+    yield
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
+app.include_router(auth_router)
+app.include_router(projects_router)
+
+
+def check_database() -> str:
+    """Return "ok" when PostgreSQL accepts a connection, otherwise "unavailable"."""
+    try:
+        with engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+        return "ok"
+    except SQLAlchemyError:
+        return "unavailable"
+
+
+@app.get("/health")
+def health() -> JSONResponse:
+    database = check_database()
+    status = "ok" if database == "ok" else "degraded"
+    status_code = 200 if database == "ok" else 503
+    return JSONResponse(
+        status_code=status_code,
+        content={"status": status, "database": database},
+    )
