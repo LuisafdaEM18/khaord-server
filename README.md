@@ -37,41 +37,72 @@ api  ──▶  application  ──▶  domain
 
 ```text
 src/khaord/
-├── domain/              # entidades y reglas, Python puro
-├── application/         # casos de uso e interfaces (puertos)
+├── config.py
+├── main.py                 # app, arranque de tablas y GET /health
+├── domain/                 # entidades y reglas, Python puro
+├── application/            # casos de uso (auth, projects) y puertos
 ├── infrastructure/
-│   ├── agents/          # LangGraph + Ollama: grafo, nodos, prompts
-│   └── db/              # PostgreSQL: modelos y repositorios
-└── api/                 # routers de FastAPI y esquemas
-tests/
-├── unit/
-└── integration/
+│   ├── security.py         # bcrypt y JWT
+│   └── db/                 # PostgreSQL: modelos y repositorios
+└── api/                    # routers y composición (deps.py)
 ```
+
+Los agentes (LangGraph y Ollama) se agregan después de esta base.
 
 | Capa | Responsabilidad | No debe importar |
 | --- | --- | --- |
 | `domain` | Qué es un usuario, un proyecto, una ejecución, un requisito | FastAPI, SQLAlchemy, LangGraph |
 | `application` | Qué puede hacer el usuario (casos de uso) | FastAPI, SQLAlchemy, LangGraph |
 | `infrastructure` | Con qué tecnología se hace | `api` |
-| `api` | Cómo llega la petición HTTP | `infrastructure` directamente |
+| `api` | Cómo llega la petición HTTP | Los routers no importan `infrastructure`. `deps.py` y `main.py` componen los adaptadores |
 
 ## Requisitos previos
 
 - Python 3.11 o superior
-- PostgreSQL (o Docker para levantarlo)
-- [Ollama](https://ollama.com) con al menos un modelo descargado
+- Docker, para levantar PostgreSQL
+
+Ollama hace falta cuando existan los agentes, no para esta base.
 
 ## Puesta en marcha
 
-> En construcción: los comandos se completarán cuando se configure el proyecto.
+```bash
+cp .env.example .env
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -e .
+docker compose up -d
+uvicorn khaord.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Al arrancar, `init_db()` crea las tablas del MVP si todavía no existen.
 
 ```bash
-# 1. Copiar las variables de entorno
-cp .env.example .env
+curl -i http://127.0.0.1:8000/health
+```
 
-# 2. Instalar dependencias
-# 3. Levantar PostgreSQL
-# 4. Ejecutar el servidor
+Con PostgreSQL en marcha la respuesta es `200` y `{"status":"ok","database":"ok"}`.
+
+## API de esta base
+
+| Método | Ruta | Auth |
+| --- | --- | --- |
+| `GET` | `/health` | No |
+| `POST` | `/auth/register` | No |
+| `POST` | `/auth/login` | No |
+| `POST` | `/projects` | Bearer |
+| `GET` | `/projects` | Bearer, solo los proyectos del usuario autenticado |
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"ada@example.com","password":"secret123","full_name":"Ada"}'
+
+curl -s -X POST http://127.0.0.1:8000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"ada@example.com","password":"secret123"}'
+
+curl -s http://127.0.0.1:8000/projects \
+  -H "Authorization: Bearer <token>"
 ```
 
 ## Contribuir

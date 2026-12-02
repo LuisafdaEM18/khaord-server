@@ -1,0 +1,49 @@
+from typing import Protocol
+from uuid import UUID
+
+from khaord.domain.project import Project
+from khaord.domain.requirement_set import RequirementSet
+from khaord.domain.run import Run
+from khaord.domain.user import User
+
+
+class UserRepository(Protocol):
+    def add(self, user: User) -> User: ...
+
+    def get_by_email(self, email: str) -> User | None: ...
+
+    def get_by_id(self, user_id: UUID) -> User | None: ...
+
+
+class ProjectRepository(Protocol):
+    def add(self, project: Project) -> Project: ...
+
+    def list_by_user(self, user_id: UUID) -> list[Project]: ...
+
+
+class RequirementSetRepository(Protocol):
+    def add(self, requirement_set: RequirementSet) -> RequirementSet: ...
+
+    def get_by_id(self, requirement_set_id: UUID) -> RequirementSet | None: ...
+
+    def list_by_project(self, project_id: UUID) -> list[RequirementSet]: ...
+
+
+class RunRepository(Protocol):
+    def add(self, run: Run) -> Run: ...
+
+    def get_by_id(self, run_id: UUID) -> Run | None: ...
+
+    def list_by_project(self, project_id: UUID) -> list[Run]: ...
+
+
+class PasswordHasher(Protocol):
+    def hash(self, password: str) -> str: ...
+
+    def verify(self, plain_password: str, password_hash: str) -> bool: ...
+
+
+class TokenProvider(Protocol):
+    def issue(self, user_id: UUID) -> str: ...
+
+    def read_user_id(self, token: str) -> UUID: ...

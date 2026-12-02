@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgres:16
+    container_name: khaord-db
+    environment:
+      POSTGRES_USER: khaord
+      POSTGRES_PASSWORD: khaord
+      POSTGRES_DB: khaord
+    ports:
+      - "5432:5432"
+    volumes:
+      - khaord_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U khaord -d khaord"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  khaord_pg_data:

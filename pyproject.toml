@@ -1,0 +1,25 @@
+[project]
+name = "khaord"
+version = "0.1.0"
+description = "KHAORD server: API and persistence for the agent platform."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic-settings>=2.6",
+    "email-validator>=2.2",
+    "sqlalchemy>=2.0",
+    "psycopg[binary]>=3.2",
+    "passlib[bcrypt]>=1.7.4",
+    # passlib still breaks against bcrypt 4.1+.
+    "bcrypt>=4.0.1,<4.1",
+    "pyjwt>=2.9",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,73 @@
+from collections.abc import Iterator
+from typing import Annotated
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from khaord.application.auth import AuthService
+from khaord.application.exceptions import InvalidToken
+from khaord.application.projects import ProjectService
+from khaord.domain.user import User
+from khaord.infrastructure.db.repositories import (
+    SqlAlchemyProjectRepository,
+    SqlAlchemyUserRepository,
+)
+from khaord.infrastructure.db.session import SessionLocal
+from khaord.infrastructure.security import JwtTokenProvider, PasslibPasswordHasher
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+def get_session() -> Iterator[Session]:
+    session = SessionLocal()
+    try:
+        yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
+    finally:
+        session.close()
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def get_auth_service(session: SessionDep) -> AuthService:
+    return AuthService(
+        users=SqlAlchemyUserRepository(session),
+        passwords=PasslibPasswordHasher(),
+        tokens=JwtTokenProvider(),
+    )
+
+
+def get_project_service(session: SessionDep) -> ProjectService:
+    return ProjectService(projects=SqlAlchemyProjectRepository(session))
+
+
+AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
+ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]
+
+
+def get_current_user(
+    auth: AuthServiceDep,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> User:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    try:
+        return auth.authenticate(credentials.credentials)
+    except InvalidToken as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+CurrentUser = Annotated[User, Depends(get_current_user)]
