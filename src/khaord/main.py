@@ -10,6 +10,7 @@ from khaord.api.auth import router as auth_router
 from khaord.api.projects import router as projects_router
 from khaord.config import settings
 from khaord.infrastructure.db.session import engine, init_db
+from khaord.infrastructure.ollama.client import language_model
 
 
 @asynccontextmanager
@@ -33,12 +34,18 @@ def check_database() -> str:
         return "unavailable"
 
 
+def check_ollama() -> str:
+    """Return "ok" when the Ollama daemon answers, otherwise "unavailable"."""
+    return "ok" if language_model.available() else "unavailable"
+
+
 @app.get("/health")
 def health() -> JSONResponse:
     database = check_database()
-    status = "ok" if database == "ok" else "degraded"
+    ollama = check_ollama()
+    status = "ok" if database == "ok" and ollama == "ok" else "degraded"
     status_code = 200 if database == "ok" else 503
     return JSONResponse(
         status_code=status_code,
-        content={"status": status, "database": database},
+        content={"status": status, "database": database, "ollama": ollama},
     )

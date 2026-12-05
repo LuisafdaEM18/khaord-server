@@ -15,6 +15,7 @@ dependencies = [
     # passlib still breaks against bcrypt 4.1+.
     "bcrypt>=4.0.1,<4.1",
     "pyjwt>=2.9",
+    "ollama>=0.6",
 ]
 
 [build-system]

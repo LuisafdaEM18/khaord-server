@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from khaord.application.auth import AuthService
 from khaord.application.exceptions import InvalidToken
+from khaord.application.ports import LanguageModel
 from khaord.application.projects import ProjectService
 from khaord.domain.user import User
 from khaord.infrastructure.db.repositories import (
@@ -14,6 +15,7 @@ from khaord.infrastructure.db.repositories import (
     SqlAlchemyUserRepository,
 )
 from khaord.infrastructure.db.session import SessionLocal
+from khaord.infrastructure.ollama.client import language_model
 from khaord.infrastructure.security import JwtTokenProvider, PasslibPasswordHasher
 
 _bearer = HTTPBearer(auto_error=False)
@@ -48,6 +50,13 @@ def get_project_service(session: SessionDep) -> ProjectService:
 
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]
+
+
+def get_language_model() -> LanguageModel:
+    return language_model
+
+
+LanguageModelDep = Annotated[LanguageModel, Depends(get_language_model)]
 
 
 def get_current_user(

@@ -12,7 +12,7 @@ Este repositorio contiene la API, la orquestación de agentes y la persistencia.
 4. El usuario revisa los requisitos y los **aprueba, edita o rechaza**.
 5. Todo queda guardado para poder pausar y retomar el proceso.
 
-Los agentes de investigación, arquitectura, desarrollo y QA se agregan después del MVP.
+Los agentes de investigación, arquitectura, desarrollo y QA se agregan después del MVP. Todos viven en `infrastructure/ollama/agents` y hablan con el mismo cliente de Ollama.
 
 ## Stack
 
@@ -43,11 +43,14 @@ src/khaord/
 ├── application/            # casos de uso (auth, projects) y puertos
 ├── infrastructure/
 │   ├── security.py         # bcrypt y JWT
-│   └── db/                 # PostgreSQL: modelos y repositorios
+│   ├── db/                 # PostgreSQL: modelos y repositorios
+│   └── ollama/
+│       ├── client.py       # cliente compartido por todos los agentes
+│       └── agents/         # un módulo por agente; heredan de Agent
 └── api/                    # routers y composición (deps.py)
 ```
 
-Los agentes (LangGraph y Ollama) se agregan después de esta base.
+Cada agente nuevo es una clase en `infrastructure/ollama/agents` con `name` y un método que llama a `complete`. Al definirse queda en el registro `AGENTS`. El puerto `LanguageModel` es lo único que deben usar; la URL y el modelo salen de `OLLAMA_BASE_URL` y `OLLAMA_MODEL`.
 
 | Capa | Responsabilidad | No debe importar |
 | --- | --- | --- |
@@ -61,7 +64,7 @@ Los agentes (LangGraph y Ollama) se agregan después de esta base.
 - Python 3.11 o superior
 - Docker, para levantar PostgreSQL
 
-Ollama hace falta cuando existan los agentes, no para esta base.
+Ollama hace falta para ejecutar agentes. La API de usuarios y proyectos arranca igual si el daemon no está levantado.
 
 ## Puesta en marcha
 
@@ -80,7 +83,7 @@ Al arrancar, `init_db()` crea las tablas del MVP si todavía no existen.
 curl -i http://127.0.0.1:8000/health
 ```
 
-Con PostgreSQL en marcha la respuesta es `200` y `{"status":"ok","database":"ok"}`.
+Con PostgreSQL y Ollama en marcha la respuesta es `200` y `{"status":"ok","database":"ok","ollama":"ok"}`. Si Ollama no responde, la API sigue en `200` con `"status":"degraded"` y `"ollama":"unavailable"`. Sin PostgreSQL la respuesta es `503`.
 
 ## API de esta base
 
