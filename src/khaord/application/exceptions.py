@@ -16,3 +16,7 @@ class InvalidToken(Exception):
 
 class InvalidProjectData(Exception):
     """Raised when a project name or idea description is empty."""
+
+
+class ModelUnavailable(Exception):
+    """Raised when the language model runtime cannot complete a request."""

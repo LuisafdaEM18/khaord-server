@@ -1,6 +1,8 @@
+from collections.abc import Sequence
 from typing import Protocol
 from uuid import UUID
 
+from khaord.application.model import ModelMessage
 from khaord.domain.project import Project
 from khaord.domain.requirement_set import RequirementSet
 from khaord.domain.run import Run
@@ -47,3 +49,11 @@ class TokenProvider(Protocol):
     def issue(self, user_id: UUID) -> str: ...
 
     def read_user_id(self, token: str) -> UUID: ...
+
+
+class LanguageModel(Protocol):
+    """Chat completion used by every agent. The Ollama client is the implementation."""
+
+    def complete(self, messages: Sequence[ModelMessage]) -> str: ...
+
+    def available(self) -> bool: ...
