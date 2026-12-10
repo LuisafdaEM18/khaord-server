@@ -12,7 +12,7 @@ Este repositorio contiene la API, la orquestación de agentes y la persistencia.
 4. El usuario revisa los requisitos y los **aprueba, edita o rechaza**.
 5. Todo queda guardado para poder pausar y retomar el proceso.
 
-Los agentes de investigación, arquitectura, desarrollo y QA se agregan después del MVP. Todos viven en `infrastructure/ollama/agents` y hablan con el mismo cliente de Ollama.
+Los agentes de investigación, arquitectura, desarrollo y QA se agregan después del MVP. Todos viven en `infrastructure/ollama/agents` y usan el puerto `LanguageModel`; cada uno elige en `.env` si su modelo corre en la nube o en el Ollama local.
 
 ## Stack
 
@@ -44,13 +44,25 @@ src/khaord/
 ├── infrastructure/
 │   ├── security.py         # bcrypt y JWT
 │   ├── db/                 # PostgreSQL: modelos y repositorios
+│   ├── llm/                # cliente compatible con OpenAI: Groq y Ollama; un modelo por agente
+│   ├── agents/prompts/     # instrucciones de cada agente
 │   └── ollama/
-│       ├── client.py       # cliente compartido por todos los agentes
+│       ├── client.py       # cliente nativo de Ollama (/health)
 │       └── agents/         # un módulo por agente; heredan de Agent
 └── api/                    # routers y composición (deps.py)
 ```
 
-Cada agente nuevo es una clase en `infrastructure/ollama/agents` con `name` y un método que llama a `complete`. Al definirse queda en el registro `AGENTS`. El puerto `LanguageModel` es lo único que deben usar; la URL y el modelo salen de `OLLAMA_BASE_URL` y `OLLAMA_MODEL`.
+Cada agente nuevo es una clase en `infrastructure/ollama/agents` con `name` y un método que llama a `complete`. Al definirse queda en el registro `AGENTS`. El puerto `LanguageModel` es lo único que deben usar.
+
+### Modelo de cada agente
+
+Cada agente tiene su bloque en `.env`: dónde corre (`groq` o `ollama`) y qué modelo usa. Cambiar un agente de la nube a local es cambiar esas dos líneas, sin tocar código.
+
+| Agente | Variables | Valor por defecto |
+| --- | --- | --- |
+| Requisitos | `REQUIREMENTS_PROVIDER`, `REQUIREMENTS_MODEL` | `groq`, `openai/gpt-oss-120b` |
+
+Para pasar Requisitos al Ollama local: `REQUIREMENTS_PROVIDER=ollama` y `REQUIREMENTS_MODEL=gemma2:9b` (necesita unos 8 GB de RAM libres).
 
 | Capa | Responsabilidad | No debe importar |
 | --- | --- | --- |
@@ -64,7 +76,9 @@ Cada agente nuevo es una clase en `infrastructure/ollama/agents` con `name` y un
 - Python 3.11 o superior
 - Docker, para levantar PostgreSQL
 
-Ollama hace falta para ejecutar agentes. La API de usuarios y proyectos arranca igual si el daemon no está levantado.
+- Una clave gratuita de Groq para los agentes en la nube. Cada persona crea la suya en [console.groq.com](https://console.groq.com) (**API Keys → Create API Key**) y la pone en su `.env` como `GROQ_API_KEY`. No se sube al repositorio.
+
+Ollama solo hace falta para los agentes configurados en local. La API de usuarios y proyectos arranca igual sin clave ni Ollama; los endpoints de requisitos responden `503` hasta que el modelo esté disponible.
 
 ## Puesta en marcha
 
@@ -83,7 +97,7 @@ Al arrancar, `init_db()` crea las tablas del MVP si todavía no existen.
 curl -i http://127.0.0.1:8000/health
 ```
 
-Con PostgreSQL y Ollama en marcha la respuesta es `200` y `{"status":"ok","database":"ok","ollama":"ok"}`. Si Ollama no responde, la API sigue en `200` con `"status":"degraded"` y `"ollama":"unavailable"`. Sin PostgreSQL la respuesta es `503`.
+Con PostgreSQL y el modelo de Requisitos disponibles la respuesta es `200` y `"status":"ok"`, con el estado de cada pieza en `database`, `requirements_model` y `ollama`. Si el modelo no responde (por ejemplo, falta la clave), la API sigue en `200` con `"status":"degraded"`. Sin PostgreSQL la respuesta es `503`.
 
 ## API de esta base
 
@@ -94,6 +108,12 @@ Con PostgreSQL y Ollama en marcha la respuesta es `200` y `{"status":"ok","datab
 | `POST` | `/auth/login` | No |
 | `POST` | `/projects` | Bearer |
 | `GET` | `/projects` | Bearer, solo los proyectos del usuario autenticado |
+| `POST` | `/projects/{id}/requirements` | Bearer. El agente analiza la idea: devuelve preguntas o un borrador de requisitos |
+| `GET` | `/projects/{id}/requirements` | Bearer. Estado actual: preguntas pendientes y última versión de los requisitos |
+| `POST` | `/runs/{id}/answers` | Bearer. Respuestas a las preguntas, en el mismo orden |
+| `POST` | `/requirement-sets/{id}/approve` | Bearer. Aprueba el borrador |
+| `PATCH` | `/requirement-sets/{id}` | Bearer. Reemplaza los requisitos del borrador |
+| `POST` | `/requirement-sets/{id}/reject` | Bearer. Descarta el borrador y pide uno nuevo con un comentario |
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/auth/register \
@@ -106,6 +126,14 @@ curl -s -X POST http://127.0.0.1:8000/auth/login \
 
 curl -s http://127.0.0.1:8000/projects \
   -H "Authorization: Bearer <token>"
+```
+
+## Pruebas
+
+```bash
+pip install -e ".[dev]"
+pytest tests/unit      # sin base de datos ni modelo: usan datos en memoria
+pytest                 # todas; las de autenticación necesitan PostgreSQL
 ```
 
 ## Contribuir
