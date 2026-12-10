@@ -1,8 +1,10 @@
+from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project, ProjectStatus
 from khaord.domain.requirement_set import RequirementSet, RequirementSetStatus
 from khaord.domain.run import Run, RunStatus
 from khaord.domain.user import User
 from khaord.infrastructure.db.models import (
+    ClarificationModel,
     ProjectModel,
     RequirementSetModel,
     RunModel,
@@ -117,4 +119,28 @@ def to_run_model(run: Run) -> RunModel:
         finished_at=run.finished_at,
         created_at=run.created_at,
         updated_at=run.updated_at,
+    )
+
+
+def to_clarification(row: ClarificationModel) -> Clarification:
+    return Clarification(
+        id=row.id,
+        run_id=row.run_id,
+        round=row.round,
+        questions=list(row.questions or []),
+        answers=list(row.answers) if row.answers is not None else None,
+        created_at=row.created_at,
+        answered_at=row.answered_at,
+    )
+
+
+def to_clarification_model(clarification: Clarification) -> ClarificationModel:
+    return ClarificationModel(
+        id=clarification.id,
+        run_id=clarification.run_id,
+        round=clarification.round,
+        questions=list(clarification.questions),
+        answers=list(clarification.answers) if clarification.answers is not None else None,
+        created_at=clarification.created_at,
+        answered_at=clarification.answered_at,
     )

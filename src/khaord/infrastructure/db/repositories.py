@@ -6,11 +6,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from khaord.application.exceptions import EmailAlreadyRegistered
+from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project
 from khaord.domain.requirement_set import RequirementSet
 from khaord.domain.run import Run
 from khaord.domain.user import User
 from khaord.infrastructure.db.mappers import (
+    to_clarification,
+    to_clarification_model,
     to_project,
     to_project_model,
     to_requirement_set,
@@ -21,6 +24,7 @@ from khaord.infrastructure.db.mappers import (
     to_user_model,
 )
 from khaord.infrastructure.db.models import (
+    ClarificationModel,
     ProjectModel,
     RequirementSetModel,
     RunModel,
@@ -71,6 +75,15 @@ class SqlAlchemyProjectRepository:
         )
         return [to_project(row) for row in rows]
 
+    def get_by_id(self, project_id: UUID) -> Project | None:
+        row = self._session.get(ProjectModel, project_id)
+        return to_project(row) if row is not None else None
+
+    def save(self, project: Project) -> Project:
+        row = self._session.merge(to_project_model(project))
+        self._session.flush()
+        return to_project(row)
+
 
 class SqlAlchemyRequirementSetRepository:
     def __init__(self, session: Session) -> None:
@@ -94,6 +107,11 @@ class SqlAlchemyRequirementSetRepository:
         )
         return [to_requirement_set(row) for row in rows]
 
+    def save(self, requirement_set: RequirementSet) -> RequirementSet:
+        row = self._session.merge(to_requirement_set_model(requirement_set))
+        self._session.flush()
+        return to_requirement_set(row)
+
 
 class SqlAlchemyRunRepository:
     def __init__(self, session: Session) -> None:
@@ -116,3 +134,41 @@ class SqlAlchemyRunRepository:
             .order_by(RunModel.created_at.desc())
         )
         return [to_run(row) for row in rows]
+
+    def get_by_requirement_set(self, requirement_set_id: UUID) -> Run | None:
+        row = self._session.scalar(
+            select(RunModel)
+            .where(RunModel.requirement_set_id == requirement_set_id)
+            .order_by(RunModel.created_at.desc())
+            .limit(1)
+        )
+        return to_run(row) if row is not None else None
+
+    def save(self, run: Run) -> Run:
+        row = self._session.merge(to_run_model(run))
+        self._session.flush()
+        return to_run(row)
+
+
+class SqlAlchemyClarificationRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, clarification: Clarification) -> Clarification:
+        row = to_clarification_model(clarification)
+        self._session.add(row)
+        self._session.flush()
+        return to_clarification(row)
+
+    def save(self, clarification: Clarification) -> Clarification:
+        row = self._session.merge(to_clarification_model(clarification))
+        self._session.flush()
+        return to_clarification(row)
+
+    def list_by_run(self, run_id: UUID) -> list[Clarification]:
+        rows = self._session.scalars(
+            select(ClarificationModel)
+            .where(ClarificationModel.run_id == run_id)
+            .order_by(ClarificationModel.round)
+        )
+        return [to_clarification(row) for row in rows]

@@ -1,3 +1,4 @@
+from typing import Literal
 from urllib.parse import quote_plus
 
 from pydantic import Field, field_validator
@@ -31,6 +32,16 @@ class Settings(BaseSettings):
     ollama_model: str = "llama3.2"
     ollama_timeout_seconds: float = Field(default=120, gt=0)
 
+    # Cloud providers. Each person creates their own key; it lives only in their .env.
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    llm_timeout_seconds: float = Field(default=60, gt=0)
+
+    # One block per agent: where it runs and which model it uses.
+    # Moving an agent to the local Ollama is changing these two values, e.g. ollama + gemma2:9b.
+    requirements_provider: Literal["groq", "ollama"] = "groq"
+    requirements_model: str = "openai/gpt-oss-120b"
+
     @field_validator("jwt_algorithm")
     @classmethod
     def jwt_algorithm_is_hmac(cls, value: str) -> str:
@@ -38,12 +49,12 @@ class Settings(BaseSettings):
             raise ValueError("JWT_ALGORITHM must be an HMAC algorithm such as HS256")
         return value
 
-    @field_validator("ollama_base_url", "ollama_model")
+    @field_validator("ollama_base_url", "ollama_model", "groq_base_url", "requirements_model")
     @classmethod
     def ollama_value_is_present(cls, value: str) -> str:
         cleaned = value.strip().rstrip("/")
         if not cleaned:
-            raise ValueError("Ollama settings must not be empty")
+            raise ValueError("Model settings must not be empty")
         return cleaned
 
     @property

@@ -1,4 +1,5 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 import httpx
 from ollama import Client, ResponseError
@@ -25,12 +26,21 @@ class OllamaLanguageModel:
         self._base_url = base_url
         self._client = Client(host=base_url, timeout=timeout_seconds)
 
-    def complete(self, messages: Sequence[ModelMessage]) -> str:
+    def complete(
+        self,
+        messages: Sequence[ModelMessage],
+        json_schema: Mapping[str, Any] | None = None,
+    ) -> str:
         if not messages:
             raise ModelUnavailable("At least one message is required")
         payload = [{"role": message.role.value, "content": message.content} for message in messages]
         try:
-            response = self._client.chat(model=self._model_name, messages=payload, stream=False)
+            response = self._client.chat(
+                model=self._model_name,
+                messages=payload,
+                stream=False,
+                format=dict(json_schema) if json_schema is not None else None,
+            )
         except _UNAVAILABLE as exc:
             raise ModelUnavailable("Ollama did not return a completion") from exc
         content = response.message.content
