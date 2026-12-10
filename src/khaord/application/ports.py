@@ -1,8 +1,9 @@
-from collections.abc import Sequence
-from typing import Protocol
+from collections.abc import Mapping, Sequence
+from typing import Any, Protocol
 from uuid import UUID
 
 from khaord.application.model import ModelMessage
+from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project
 from khaord.domain.requirement_set import RequirementSet
 from khaord.domain.run import Run
@@ -22,6 +23,10 @@ class ProjectRepository(Protocol):
 
     def list_by_user(self, user_id: UUID) -> list[Project]: ...
 
+    def get_by_id(self, project_id: UUID) -> Project | None: ...
+
+    def save(self, project: Project) -> Project: ...
+
 
 class RequirementSetRepository(Protocol):
     def add(self, requirement_set: RequirementSet) -> RequirementSet: ...
@@ -30,6 +35,8 @@ class RequirementSetRepository(Protocol):
 
     def list_by_project(self, project_id: UUID) -> list[RequirementSet]: ...
 
+    def save(self, requirement_set: RequirementSet) -> RequirementSet: ...
+
 
 class RunRepository(Protocol):
     def add(self, run: Run) -> Run: ...
@@ -37,6 +44,18 @@ class RunRepository(Protocol):
     def get_by_id(self, run_id: UUID) -> Run | None: ...
 
     def list_by_project(self, project_id: UUID) -> list[Run]: ...
+
+    def get_by_requirement_set(self, requirement_set_id: UUID) -> Run | None: ...
+
+    def save(self, run: Run) -> Run: ...
+
+
+class ClarificationRepository(Protocol):
+    def add(self, clarification: Clarification) -> Clarification: ...
+
+    def save(self, clarification: Clarification) -> Clarification: ...
+
+    def list_by_run(self, run_id: UUID) -> list[Clarification]: ...
 
 
 class PasswordHasher(Protocol):
@@ -52,8 +71,15 @@ class TokenProvider(Protocol):
 
 
 class LanguageModel(Protocol):
-    """Chat completion used by every agent. The Ollama client is the implementation."""
+    """Chat completion used by every agent, local (Ollama) or in the cloud.
 
-    def complete(self, messages: Sequence[ModelMessage]) -> str: ...
+    With `json_schema`, the model must answer with JSON that matches it.
+    """
+
+    def complete(
+        self,
+        messages: Sequence[ModelMessage],
+        json_schema: Mapping[str, Any] | None = None,
+    ) -> str: ...
 
     def available(self) -> bool: ...
