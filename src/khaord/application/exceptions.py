@@ -20,3 +20,15 @@ class InvalidProjectData(Exception):
 
 class ModelUnavailable(Exception):
     """Raised when the language model runtime cannot complete a request."""
+
+
+class ResourceNotFound(Exception):
+    """Raised when a project, run or requirement set does not exist or belongs to another user."""
+
+
+class InvalidRequirementsState(Exception):
+    """Raised when a requirements action does not fit the current step (e.g. approving twice)."""
+
+
+class InvalidRequirementsInput(Exception):
+    """Raised when answers or edited requirements are empty or do not match what was asked."""
