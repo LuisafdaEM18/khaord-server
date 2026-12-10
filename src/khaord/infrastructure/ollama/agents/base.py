@@ -1,5 +1,5 @@
-from collections.abc import Sequence
-from typing import ClassVar
+from collections.abc import Mapping, Sequence
+from typing import Any, ClassVar
 
 from khaord.application.model import ModelMessage
 from khaord.application.ports import LanguageModel
@@ -25,5 +25,9 @@ class Agent:
         if isinstance(name, str) and name:
             AGENTS[name] = cls
 
-    def complete(self, messages: Sequence[ModelMessage]) -> str:
-        return self._model.complete(messages)
+    def complete(
+        self,
+        messages: Sequence[ModelMessage],
+        json_schema: Mapping[str, Any] | None = None,
+    ) -> str:
+        return self._model.complete(messages, json_schema=json_schema)
