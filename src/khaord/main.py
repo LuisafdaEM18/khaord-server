@@ -8,8 +8,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from khaord.api.auth import router as auth_router
 from khaord.api.projects import router as projects_router
+from khaord.api.requirements import router as requirements_router
 from khaord.config import settings
 from khaord.infrastructure.db.session import engine, init_db
+from khaord.infrastructure.llm.models import requirements_language_model
 from khaord.infrastructure.ollama.client import language_model
 
 
@@ -22,6 +24,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.include_router(auth_router)
 app.include_router(projects_router)
+app.include_router(requirements_router)
 
 
 def check_database() -> str:
@@ -39,13 +42,24 @@ def check_ollama() -> str:
     return "ok" if language_model.available() else "unavailable"
 
 
+def check_requirements_model() -> str:
+    """Return "ok" when the requirements agent's model provider answers, otherwise "unavailable"."""
+    return "ok" if requirements_language_model.available() else "unavailable"
+
+
 @app.get("/health")
 def health() -> JSONResponse:
     database = check_database()
     ollama = check_ollama()
-    status = "ok" if database == "ok" and ollama == "ok" else "degraded"
+    requirements_model = check_requirements_model()
+    status = "ok" if database == "ok" and requirements_model == "ok" else "degraded"
     status_code = 200 if database == "ok" else 503
     return JSONResponse(
         status_code=status_code,
-        content={"status": status, "database": database, "ollama": ollama},
+        content={
+            "status": status,
+            "database": database,
+            "ollama": ollama,
+            "requirements_model": requirements_model,
+        },
     )

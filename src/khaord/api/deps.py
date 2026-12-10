@@ -9,12 +9,18 @@ from khaord.application.auth import AuthService
 from khaord.application.exceptions import InvalidToken
 from khaord.application.ports import LanguageModel
 from khaord.application.projects import ProjectService
+from khaord.application.requirements import RequirementsService
 from khaord.domain.user import User
 from khaord.infrastructure.db.repositories import (
+    SqlAlchemyClarificationRepository,
     SqlAlchemyProjectRepository,
+    SqlAlchemyRequirementSetRepository,
+    SqlAlchemyRunRepository,
     SqlAlchemyUserRepository,
 )
 from khaord.infrastructure.db.session import SessionLocal
+from khaord.infrastructure.llm.models import requirements_language_model
+from khaord.infrastructure.ollama.agents.requirements import RequirementsAgent
 from khaord.infrastructure.ollama.client import language_model
 from khaord.infrastructure.security import JwtTokenProvider, PasslibPasswordHasher
 
@@ -48,8 +54,19 @@ def get_project_service(session: SessionDep) -> ProjectService:
     return ProjectService(projects=SqlAlchemyProjectRepository(session))
 
 
+def get_requirements_service(session: SessionDep) -> RequirementsService:
+    return RequirementsService(
+        projects=SqlAlchemyProjectRepository(session),
+        runs=SqlAlchemyRunRepository(session),
+        requirement_sets=SqlAlchemyRequirementSetRepository(session),
+        clarifications=SqlAlchemyClarificationRepository(session),
+        analyst=RequirementsAgent(requirements_language_model),
+    )
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]
+RequirementsServiceDep = Annotated[RequirementsService, Depends(get_requirements_service)]
 
 
 def get_language_model() -> LanguageModel:
