@@ -88,10 +88,26 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -e .
 docker compose up -d
+alembic upgrade head
 uvicorn khaord.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Al arrancar, `init_db()` crea las tablas del MVP si todavía no existen.
+`alembic upgrade head` crea o pone al día las tablas. El servidor ya no las crea solo al arrancar.
+
+## Migraciones de base de datos
+
+El esquema cambia por migraciones de [Alembic](https://alembic.sqlalchemy.org), guardadas en `migrations/versions/`. Usan la misma conexión del `.env`.
+
+| Cuándo | Comando |
+| --- | --- |
+| Después de cada `git pull` que traiga migraciones nuevas | `alembic upgrade head` |
+| Cambiaste un modelo en `infrastructure/db/models.py` | `alembic revision --autogenerate -m "qué cambió"`, revisa el archivo generado y súbelo con el cambio |
+| Ver en qué versión está tu base | `alembic current` |
+| Comprobar que la base coincide con los modelos | `alembic check` |
+
+Una base que ya tenía las tablas de antes de Alembic (por ejemplo, la compartida del equipo) se marca **una sola vez** con `alembic stamp head`. Ese comando no cambia las tablas: solo registra que ya están en la versión inicial.
+
+Con una base compartida, aplica una migración solo cuando su rama ya esté en `main`, para no dejarle al equipo tablas que su código todavía no conoce.
 
 ```bash
 curl -i http://127.0.0.1:8000/health
@@ -106,8 +122,12 @@ Con PostgreSQL y el modelo de Requisitos disponibles la respuesta es `200` y `"s
 | `GET` | `/health` | No |
 | `POST` | `/auth/register` | No |
 | `POST` | `/auth/login` | No |
+| `GET` | `/auth/me` | Bearer. Datos del usuario autenticado |
 | `POST` | `/projects` | Bearer |
 | `GET` | `/projects` | Bearer, solo los proyectos del usuario autenticado |
+| `GET` | `/projects/{id}` | Bearer. Un proyecto; `404` si no existe o es de otra persona |
+| `PATCH` | `/projects/{id}` | Bearer. Cambia `name` y/o `idea_description`. La idea queda fija (`409`) cuando el agente de requisitos ya empezó |
+| `DELETE` | `/projects/{id}` | Bearer. Borra el proyecto con sus ejecuciones y requisitos |
 | `POST` | `/projects/{id}/requirements` | Bearer. El agente analiza la idea: devuelve preguntas o un borrador de requisitos |
 | `GET` | `/projects/{id}/requirements` | Bearer. Estado actual: preguntas pendientes y última versión de los requisitos |
 | `POST` | `/runs/{id}/answers` | Bearer. Respuestas a las preguntas, en el mismo orden |
@@ -133,7 +153,7 @@ curl -s http://127.0.0.1:8000/projects \
 ```bash
 pip install -e ".[dev]"
 pytest tests/unit      # sin base de datos ni modelo: usan datos en memoria
-pytest                 # todas; las de autenticación necesitan PostgreSQL
+pytest                 # todas; las de autenticación necesitan PostgreSQL con `alembic upgrade head`
 ```
 
 ## Contribuir
