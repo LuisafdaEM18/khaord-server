@@ -51,7 +51,10 @@ def get_auth_service(session: SessionDep) -> AuthService:
 
 
 def get_project_service(session: SessionDep) -> ProjectService:
-    return ProjectService(projects=SqlAlchemyProjectRepository(session))
+    return ProjectService(
+        projects=SqlAlchemyProjectRepository(session),
+        runs=SqlAlchemyRunRepository(session),
+    )
 
 
 def get_requirements_service(session: SessionDep) -> RequirementsService:

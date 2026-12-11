@@ -84,6 +84,13 @@ class SqlAlchemyProjectRepository:
         self._session.flush()
         return to_project(row)
 
+    def delete(self, project_id: UUID) -> None:
+        # Runs, requirement sets and clarifications go with it (ON DELETE CASCADE).
+        row = self._session.get(ProjectModel, project_id)
+        if row is not None:
+            self._session.delete(row)
+            self._session.flush()
+
 
 class SqlAlchemyRequirementSetRepository:
     def __init__(self, session: Session) -> None:
