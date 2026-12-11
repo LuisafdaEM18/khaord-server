@@ -2,10 +2,11 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 from uuid import UUID
 
-from khaord.application.model import ModelMessage
+from khaord.application.model import ModelMessage, WebPage
 from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project
 from khaord.domain.requirement_set import RequirementSet
+from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run
 from khaord.domain.user import User
 
@@ -85,3 +86,17 @@ class LanguageModel(Protocol):
     ) -> str: ...
 
     def available(self) -> bool: ...
+
+
+class WebSearcher(Protocol):
+    """A web search service (Tavily). Agents use it to read about the world before answering."""
+
+    def search(self, query: str, max_results: int) -> list[WebPage]: ...
+
+
+class ResearchReportRepository(Protocol):
+    def add(self, report: ResearchReport) -> ResearchReport: ...
+
+    def list_by_project(self, project_id: UUID) -> list[ResearchReport]:
+        """Newest version first."""
+        ...

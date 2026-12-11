@@ -6,6 +6,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from khaord.api.auth import router as auth_router
 from khaord.api.projects import router as projects_router
 from khaord.api.requirements import router as requirements_router
+from khaord.api.research import router as research_router
 from khaord.config import settings
 from khaord.infrastructure.db.session import engine
 from khaord.infrastructure.llm.models import requirements_language_model
@@ -17,6 +18,7 @@ app = FastAPI(title=settings.app_name)
 app.include_router(auth_router)
 app.include_router(projects_router)
 app.include_router(requirements_router)
+app.include_router(research_router)
 
 
 def check_database() -> str:
