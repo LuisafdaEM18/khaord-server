@@ -9,6 +9,7 @@ from khaord.application.exceptions import EmailAlreadyRegistered
 from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project
 from khaord.domain.requirement_set import RequirementSet
+from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run
 from khaord.domain.user import User
 from khaord.infrastructure.db.mappers import (
@@ -18,6 +19,8 @@ from khaord.infrastructure.db.mappers import (
     to_project_model,
     to_requirement_set,
     to_requirement_set_model,
+    to_research_report,
+    to_research_report_model,
     to_run,
     to_run_model,
     to_user,
@@ -27,6 +30,7 @@ from khaord.infrastructure.db.models import (
     ClarificationModel,
     ProjectModel,
     RequirementSetModel,
+    ResearchReportModel,
     RunModel,
     UserModel,
 )
@@ -179,3 +183,22 @@ class SqlAlchemyClarificationRepository:
             .order_by(ClarificationModel.round)
         )
         return [to_clarification(row) for row in rows]
+
+
+class SqlAlchemyResearchReportRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, report: ResearchReport) -> ResearchReport:
+        row = to_research_report_model(report)
+        self._session.add(row)
+        self._session.flush()
+        return to_research_report(row)
+
+    def list_by_project(self, project_id: UUID) -> list[ResearchReport]:
+        rows = self._session.scalars(
+            select(ResearchReportModel)
+            .where(ResearchReportModel.project_id == project_id)
+            .order_by(ResearchReportModel.version.desc())
+        )
+        return [to_research_report(row) for row in rows]
