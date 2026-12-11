@@ -1,6 +1,3 @@
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -10,18 +7,13 @@ from khaord.api.auth import router as auth_router
 from khaord.api.projects import router as projects_router
 from khaord.api.requirements import router as requirements_router
 from khaord.config import settings
-from khaord.infrastructure.db.session import engine, init_db
+from khaord.infrastructure.db.session import engine
 from khaord.infrastructure.llm.models import requirements_language_model
 from khaord.infrastructure.ollama.client import language_model
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    init_db()
-    yield
-
-
-app = FastAPI(title=settings.app_name, lifespan=lifespan)
+# The schema is managed by Alembic (`alembic upgrade head`), not created at startup.
+app = FastAPI(title=settings.app_name)
 app.include_router(auth_router)
 app.include_router(projects_router)
 app.include_router(requirements_router)
