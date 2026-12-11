@@ -32,7 +32,7 @@ def setup() -> Iterator[tuple[TestClient, Projects, ScriptedAnalyst]]:
     service = RequirementsService(projects, Runs(), Sets(), Clarifications(), analyst)
     app.dependency_overrides[get_current_user] = lambda: USER
     app.dependency_overrides[get_requirements_service] = lambda: service
-    # No `with`: the startup that creates database tables does not run.
+    # No `with`: the app starts without touching the database.
     yield TestClient(app), projects, analyst
     app.dependency_overrides.clear()
 

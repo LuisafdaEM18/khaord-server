@@ -10,6 +10,7 @@ dependencies = [
     "pydantic-settings>=2.6",
     "email-validator>=2.2",
     "sqlalchemy>=2.0",
+    "alembic>=1.14",
     "psycopg[binary]>=3.2",
     "passlib[bcrypt]>=1.7.4",
     # passlib still breaks against bcrypt 4.1+.

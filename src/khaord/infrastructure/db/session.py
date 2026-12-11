@@ -14,9 +14,3 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 class Base(DeclarativeBase):
     pass
 
-
-def init_db() -> None:
-    """Create the MVP tables when they are missing. This is a development bootstrap."""
-    from khaord.infrastructure.db import models  # noqa: F401
-
-    Base.metadata.create_all(bind=engine)

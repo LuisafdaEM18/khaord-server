@@ -31,6 +31,9 @@ class Projects(_Store):
     def list_by_user(self, user_id: UUID) -> list[Project]:
         return [p for p in self.rows.values() if p.user_id == user_id]
 
+    def delete(self, project_id: UUID) -> None:
+        self.rows.pop(project_id, None)
+
 
 class Runs(_Store):
     def list_by_project(self, project_id: UUID) -> list[Run]:
