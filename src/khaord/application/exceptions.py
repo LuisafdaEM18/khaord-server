@@ -34,5 +34,9 @@ class InvalidRequirementsInput(Exception):
     """Raised when answers or edited requirements are empty or do not match what was asked."""
 
 
+class ResearchNotReady(Exception):
+    """Raised when research is asked for a project whose requirements are not approved yet."""
+
+
 class ProjectLocked(Exception):
     """Raised when a project change no longer fits its stage (e.g. a new idea after the agents started)."""

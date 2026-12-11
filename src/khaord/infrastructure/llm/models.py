@@ -27,3 +27,8 @@ requirements_language_model = build_language_model(
     settings.requirements_provider,
     settings.requirements_model,
 )
+
+research_language_model = build_language_model(
+    settings.research_provider,
+    settings.research_model,
+)
