@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from khaord.api.deps import AuthServiceDep
+from khaord.api.deps import AuthServiceDep, CurrentUser
 from khaord.application.exceptions import (
     EmailAlreadyRegistered,
     InvalidCredentials,
@@ -74,3 +74,9 @@ def login(body: LoginRequest, auth: AuthServiceDep) -> TokenResponse:
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     return TokenResponse(access_token=access_token)
+
+
+@router.get("/me", response_model=UserResponse)
+def me(current_user: CurrentUser) -> User:
+    """The signed-in user, read from the bearer token."""
+    return current_user
