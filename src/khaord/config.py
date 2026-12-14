@@ -41,6 +41,13 @@ class Settings(BaseSettings):
     # Moving an agent to the local Ollama is changing these two values, e.g. ollama + gemma2:9b.
     requirements_provider: Literal["groq", "ollama"] = "groq"
     requirements_model: str = "openai/gpt-oss-120b"
+    research_provider: Literal["groq", "ollama"] = "groq"
+    research_model: str = "openai/gpt-oss-120b"
+
+    # Web search for the research agent. Free key at https://app.tavily.com (1,000 searches a month).
+    # Without it, the agent still writes a report, from the model's own knowledge and without links.
+    tavily_api_key: str = ""
+    tavily_base_url: str = "https://api.tavily.com"
 
     @field_validator("jwt_algorithm")
     @classmethod
@@ -49,7 +56,7 @@ class Settings(BaseSettings):
             raise ValueError("JWT_ALGORITHM must be an HMAC algorithm such as HS256")
         return value
 
-    @field_validator("ollama_base_url", "ollama_model", "groq_base_url", "requirements_model")
+    @field_validator("ollama_base_url", "ollama_model", "groq_base_url", "requirements_model", "research_model")
     @classmethod
     def ollama_value_is_present(cls, value: str) -> str:
         cleaned = value.strip().rstrip("/")

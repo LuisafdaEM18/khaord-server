@@ -14,3 +14,18 @@ class ModelMessage:
 
     role: ModelRole
     content: str
+
+
+@dataclass(frozen=True, slots=True)
+class WebSource:
+    title: str
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
+class WebPage:
+    """One search result: the page and the part of its text that matches the query."""
+
+    title: str
+    url: str
+    content: str

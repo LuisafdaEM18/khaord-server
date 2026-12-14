@@ -1,12 +1,14 @@
 from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project, ProjectStatus
 from khaord.domain.requirement_set import RequirementSet, RequirementSetStatus
+from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run, RunStatus
 from khaord.domain.user import User
 from khaord.infrastructure.db.models import (
     ClarificationModel,
     ProjectModel,
     RequirementSetModel,
+    ResearchReportModel,
     RunModel,
     UserModel,
 )
@@ -143,4 +145,30 @@ def to_clarification_model(clarification: Clarification) -> ClarificationModel:
         answers=list(clarification.answers) if clarification.answers is not None else None,
         created_at=clarification.created_at,
         answered_at=clarification.answered_at,
+    )
+
+
+def to_research_report(row: ResearchReportModel) -> ResearchReport:
+    return ResearchReport(
+        id=row.id,
+        project_id=row.project_id,
+        requirement_set_id=row.requirement_set_id,
+        version=row.version,
+        content=dict(row.content or {}),
+        sources=list(row.sources or []),
+        searched_web=row.searched_web,
+        created_at=row.created_at,
+    )
+
+
+def to_research_report_model(report: ResearchReport) -> ResearchReportModel:
+    return ResearchReportModel(
+        id=report.id,
+        project_id=report.project_id,
+        requirement_set_id=report.requirement_set_id,
+        version=report.version,
+        content=dict(report.content),
+        sources=list(report.sources),
+        searched_web=report.searched_web,
+        created_at=report.created_at,
     )

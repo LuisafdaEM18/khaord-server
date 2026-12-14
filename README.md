@@ -12,7 +12,7 @@ Este repositorio contiene la API, la orquestación de agentes y la persistencia.
 4. El usuario revisa los requisitos y los **aprueba, edita o rechaza**.
 5. Todo queda guardado para poder pausar y retomar el proceso.
 
-Los agentes de investigación, arquitectura, desarrollo y QA se agregan después del MVP. Todos viven en `infrastructure/ollama/agents` y usan el puerto `LanguageModel`; cada uno elige en `.env` si su modelo corre en la nube o en el Ollama local.
+Después del MVP, el **agente de investigación** busca en la web productos parecidos, tecnologías y riesgos una vez aprobados los requisitos. Los agentes de arquitectura, desarrollo y QA vienen después. Todos viven en `infrastructure/ollama/agents` y usan el puerto `LanguageModel`; cada uno elige en `.env` si su modelo corre en la nube o en el Ollama local.
 
 ## Stack
 
@@ -38,13 +38,14 @@ api  ──▶  application  ──▶  domain
 ```text
 src/khaord/
 ├── config.py
-├── main.py                 # app, arranque de tablas y GET /health
+├── main.py                 # app y GET /health
 ├── domain/                 # entidades y reglas, Python puro
 ├── application/            # casos de uso (auth, projects) y puertos
 ├── infrastructure/
 │   ├── security.py         # bcrypt y JWT
 │   ├── db/                 # PostgreSQL: modelos y repositorios
 │   ├── llm/                # cliente compatible con OpenAI: Groq y Ollama; un modelo por agente
+│   ├── search/             # búsqueda web (Tavily) para el agente de investigación
 │   ├── agents/prompts/     # instrucciones de cada agente
 │   └── ollama/
 │       ├── client.py       # cliente nativo de Ollama (/health)
@@ -61,8 +62,19 @@ Cada agente tiene su bloque en `.env`: dónde corre (`groq` o `ollama`) y qué m
 | Agente | Variables | Valor por defecto |
 | --- | --- | --- |
 | Requisitos | `REQUIREMENTS_PROVIDER`, `REQUIREMENTS_MODEL` | `groq`, `openai/gpt-oss-120b` |
+| Investigación | `RESEARCH_PROVIDER`, `RESEARCH_MODEL` | `groq`, `openai/gpt-oss-120b` |
 
 Para pasar Requisitos al Ollama local: `REQUIREMENTS_PROVIDER=ollama` y `REQUIREMENTS_MODEL=gemma2:9b` (necesita unos 8 GB de RAM libres).
+
+El plan gratis de Groq da 200.000 tokens al día **por modelo**, y Requisitos e Investigación comparten el mismo por defecto. Si se acaba, `RESEARCH_MODEL=qwen/qwen3.8-27b` le da a Investigación un cupo propio.
+
+### Búsqueda web del agente de investigación
+
+El agente hace tres búsquedas en [Tavily](https://tavily.com) (productos parecidos, tecnologías y riesgos) y luego **una sola** llamada al modelo para escribir el informe. Cada investigación gasta 3 de los 1.000 créditos gratis del mes y unos 3.000 tokens de Groq. Solo se guardan como fuentes los enlaces que devolvió la búsqueda; un enlace que el modelo escriba sin haberlo encontrado se descarta.
+
+Sin `TAVILY_API_KEY`, el informe se genera igual pero sin buscar, sin enlaces y con `searched_web: false`.
+
+> Se descartó `browser_search` de Groq: abre páginas completas y una sola investigación gastaba los 200.000 tokens del día. La búsqueda con Google de Gemini no tiene plan gratis para cuentas nuevas.
 
 | Capa | Responsabilidad | No debe importar |
 | --- | --- | --- |
@@ -77,6 +89,7 @@ Para pasar Requisitos al Ollama local: `REQUIREMENTS_PROVIDER=ollama` y `REQUIRE
 - Docker, para levantar PostgreSQL
 
 - Una clave gratuita de Groq para los agentes en la nube. Cada persona crea la suya en [console.groq.com](https://console.groq.com) (**API Keys → Create API Key**) y la pone en su `.env` como `GROQ_API_KEY`. No se sube al repositorio.
+- Una clave gratuita de Tavily para la búsqueda web del agente de investigación, sin tarjeta. Cada persona crea la suya en [app.tavily.com](https://app.tavily.com) y la pone en su `.env` como `TAVILY_API_KEY`.
 
 Ollama solo hace falta para los agentes configurados en local. La API de usuarios y proyectos arranca igual sin clave ni Ollama; los endpoints de requisitos responden `503` hasta que el modelo esté disponible.
 
@@ -134,6 +147,8 @@ Con PostgreSQL y el modelo de Requisitos disponibles la respuesta es `200` y `"s
 | `POST` | `/requirement-sets/{id}/approve` | Bearer. Aprueba el borrador |
 | `PATCH` | `/requirement-sets/{id}` | Bearer. Reemplaza los requisitos del borrador |
 | `POST` | `/requirement-sets/{id}/reject` | Bearer. Descarta el borrador y pide uno nuevo con un comentario |
+| `POST` | `/projects/{id}/research` | Bearer. El agente investiga y guarda una nueva versión del informe (unos segundos). `409` si los requisitos no están aprobados |
+| `GET` | `/projects/{id}/research` | Bearer. Última versión del informe, o `report: null` si todavía no hay |
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/auth/register \

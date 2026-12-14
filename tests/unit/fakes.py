@@ -1,13 +1,16 @@
-"""In-memory stand-ins for the repositories and the requirements agent. No database or model needed."""
+"""In-memory stand-ins for the repositories and the agents. No database or model needed."""
 
 from collections.abc import Sequence
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
+from khaord.application.model import WebSource
 from khaord.application.requirements import Analysis, DraftRequirement, QuestionRound
+from khaord.application.research import ResearchFindings
 from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project, ProjectStatus
-from khaord.domain.requirement_set import RequirementSet
+from khaord.domain.requirement_set import RequirementSet, RequirementSetStatus
+from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run
 
 
@@ -85,6 +88,52 @@ def make_project(projects: Projects, user_id: UUID) -> Project:
             idea_description="App para torneos de pádel",
             status=ProjectStatus.DRAFT,
             settings={},
+            created_at=now,
+            updated_at=now,
+        )
+    )
+
+
+class Reports(_Store):
+    def list_by_project(self, project_id: UUID) -> list[ResearchReport]:
+        return sorted((r for r in self.rows.values() if r.project_id == project_id), key=lambda r: r.version, reverse=True)
+
+
+FINDINGS = ResearchFindings(
+    content={
+        "summary": "Hay varias apps de reservas; ninguna tiene ranking.",
+        "similar_products": [{"name": "HayCancha", "url": "https://www.haycancha.app/", "description": "Reservas", "takeaway": "Pago en línea"}],
+        "technologies": [{"name": "PostgreSQL", "category": "base de datos", "reason": "Reservas con horarios"}],
+        "risks": [{"title": "Datos personales", "description": "Guarda teléfonos", "mitigation": "Política de privacidad"}],
+    },
+    sources=[WebSource("HayCancha", "https://www.haycancha.app/")],
+    searched_web=True,
+)
+
+
+class ScriptedResearcher:
+    """Returns the same findings every time and records each call."""
+
+    def __init__(self, findings: ResearchFindings = FINDINGS) -> None:
+        self._findings = findings
+        self.calls: list[dict] = []
+
+    def research(self, idea: str, requirements: Sequence[dict]) -> ResearchFindings:
+        self.calls.append({"idea": idea, "requirements": list(requirements)})
+        return self._findings
+
+
+def make_requirement_set(sets: Sets, project: Project, status: RequirementSetStatus) -> RequirementSet:
+    now = datetime.now(timezone.utc)
+    return sets.add(
+        RequirementSet(
+            id=uuid4(),
+            project_id=project.id,
+            version=len(sets.list_by_project(project.id)) + 1,
+            items=[{"code": "RF-01", "kind": "requirement", "title": "Reserva de canchas", "description": "Reservar", "priority": "alta", "acceptance_criteria": []}],
+            status=status,
+            approved_by_user_id=project.user_id if status is RequirementSetStatus.APPROVED else None,
+            approved_at=now if status is RequirementSetStatus.APPROVED else None,
             created_at=now,
             updated_at=now,
         )
