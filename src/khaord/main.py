@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from khaord.api.architecture import router as architecture_router
 from khaord.api.auth import router as auth_router
 from khaord.api.projects import router as projects_router
 from khaord.api.requirements import router as requirements_router
@@ -19,6 +20,7 @@ app.include_router(auth_router)
 app.include_router(projects_router)
 app.include_router(requirements_router)
 app.include_router(research_router)
+app.include_router(architecture_router)
 
 
 def check_database() -> str:

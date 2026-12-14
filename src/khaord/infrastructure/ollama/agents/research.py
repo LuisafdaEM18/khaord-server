@@ -135,19 +135,25 @@ class ResearchAgent(Agent):
         super().__init__(model)
         self._searcher = searcher
 
-    def research(self, idea: str, requirements: Sequence[dict[str, Any]]) -> ResearchFindings:
+    def research(self, idea: str, requirements: Sequence[dict[str, Any]], note: str = "") -> ResearchFindings:
         brief = f"Idea del proyecto:\n{idea}\n\nRequisitos aprobados:\n{_requirements_text(requirements)}"
         pages = self._search(idea) if self._searcher is not None else []
         notes = "\n\n".join(
             f"[{i}] {p.title}\n{p.url}\n{p.content[:_SNIPPET_CHARS]}" for i, p in enumerate(pages, start=1)
         )
         sources = [WebSource(p.title, p.url) for p in pages]
+        change = note.strip()
+        asked = (
+            f"\n\nLa persona ya vio un informe y pide este cambio:\n{change}\nAplícalo. No repitas lo que pidió corregir."
+            if change
+            else ""
+        )
 
         messages = [
             ModelMessage(ModelRole.SYSTEM, _PROMPT),
             ModelMessage(
                 ModelRole.USER,
-                f"{brief}\n\nResultados de la búsqueda web:\n{notes or _NO_SEARCH}",
+                f"{brief}\n\nResultados de la búsqueda web:\n{notes or _NO_SEARCH}{asked}",
             ),
         ]
         for _ in range(_ATTEMPTS):

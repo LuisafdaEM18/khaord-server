@@ -29,7 +29,7 @@ class ResearchFindings:
 class Researcher(Protocol):
     """The research agent, seen from the application."""
 
-    def research(self, idea: str, requirements: Sequence[dict[str, Any]]) -> ResearchFindings: ...
+    def research(self, idea: str, requirements: Sequence[dict[str, Any]], note: str = "") -> ResearchFindings: ...
 
 
 class ResearchService:
@@ -50,14 +50,14 @@ class ResearchService:
         reports = self._reports.list_by_project(project.id)
         return reports[0] if reports else None
 
-    def research(self, user_id: UUID, project_id: UUID) -> ResearchReport:
+    def research(self, user_id: UUID, project_id: UUID, note: str = "") -> ResearchReport:
         project = self._own_project(user_id, project_id)
         sets = self._sets.list_by_project(project.id)
         current = sets[0] if sets else None
         if current is None or current.status is not RequirementSetStatus.APPROVED:
             raise ResearchNotReady("Approve the requirements before researching")
 
-        findings = self._researcher.research(project.idea_description, current.items)
+        findings = self._researcher.research(project.idea_description, current.items, note.strip())
         previous = self._reports.list_by_project(project.id)
         return self._reports.add(
             ResearchReport(

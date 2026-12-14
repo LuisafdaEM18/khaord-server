@@ -38,5 +38,9 @@ class ResearchNotReady(Exception):
     """Raised when research is asked for a project whose requirements are not approved yet."""
 
 
+class ArchitectureNotReady(Exception):
+    """Raised when architecture is asked for before the project has a research report."""
+
+
 class ProjectLocked(Exception):
     """Raised when a project change no longer fits its stage (e.g. a new idea after the agents started)."""

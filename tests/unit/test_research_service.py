@@ -42,7 +42,7 @@ def test_saves_a_new_version_each_time(parts) -> None:
     assert second.requirement_set_id == approved.id
     assert second.sources == [{"title": "HayCancha", "url": "https://www.haycancha.app/"}]
     assert service.get_report(USER, project.id) == second
-    assert researcher.calls[0] == {"idea": project.idea_description, "requirements": approved.items}
+    assert researcher.calls[0] == {"idea": project.idea_description, "requirements": approved.items, "note": ""}
 
 
 def test_someone_elses_project_is_not_found(parts) -> None:

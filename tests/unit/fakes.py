@@ -6,7 +6,9 @@ from uuid import UUID, uuid4
 
 from khaord.application.model import WebSource
 from khaord.application.requirements import Analysis, DraftRequirement, QuestionRound
+from khaord.application.architecture import ArchitecturePlan
 from khaord.application.research import ResearchFindings
+from khaord.domain.architecture import ArchitectureDocument
 from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project, ProjectStatus
 from khaord.domain.requirement_set import RequirementSet, RequirementSetStatus
@@ -99,6 +101,11 @@ class Reports(_Store):
         return sorted((r for r in self.rows.values() if r.project_id == project_id), key=lambda r: r.version, reverse=True)
 
 
+class Documents(_Store):
+    def list_by_project(self, project_id: UUID) -> list[ArchitectureDocument]:
+        return sorted((d for d in self.rows.values() if d.project_id == project_id), key=lambda d: d.version, reverse=True)
+
+
 FINDINGS = ResearchFindings(
     content={
         "summary": "Hay varias apps de reservas; ninguna tiene ranking.",
@@ -118,9 +125,33 @@ class ScriptedResearcher:
         self._findings = findings
         self.calls: list[dict] = []
 
-    def research(self, idea: str, requirements: Sequence[dict]) -> ResearchFindings:
-        self.calls.append({"idea": idea, "requirements": list(requirements)})
+    def research(self, idea: str, requirements: Sequence[dict], note: str = "") -> ResearchFindings:
+        self.calls.append({"idea": idea, "requirements": list(requirements), "note": note})
         return self._findings
+
+
+PLAN = ArchitecturePlan(
+    content={
+        "summary": "Una app de torneos con sesiones y ranking.",
+        "stack": [{"name": "PostgreSQL", "role": "base de datos", "reason": "Horarios"}],
+        "screens": [{"name": "Torneos", "purpose": "Crear un torneo", "covers": ["RF-01"]}],
+        "entities": [],
+        "endpoints": [{"method": "POST", "path": "/tournaments", "purpose": "Crea un torneo", "auth": True}],
+        "decisions": [{"title": "Sin pagos", "choice": "Fuera del plano", "reason": "Está fuera de alcance"}],
+    }
+)
+
+
+class ScriptedArchitect:
+    """Returns the same plan every time and records each call."""
+
+    def __init__(self, plan: ArchitecturePlan = PLAN) -> None:
+        self._plan = plan
+        self.calls: list[dict] = []
+
+    def design(self, idea: str, requirements: Sequence[dict], research: dict, note: str = "") -> ArchitecturePlan:
+        self.calls.append({"idea": idea, "requirements": list(requirements), "research": research, "note": note})
+        return self._plan
 
 
 def make_requirement_set(sets: Sets, project: Project, status: RequirementSetStatus) -> RequirementSet:

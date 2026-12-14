@@ -11,8 +11,10 @@ from khaord.application.ports import LanguageModel
 from khaord.application.projects import ProjectService
 from khaord.application.requirements import RequirementsService
 from khaord.application.research import ResearchService
+from khaord.application.architecture import ArchitectureService
 from khaord.domain.user import User
 from khaord.infrastructure.db.repositories import (
+    SqlAlchemyArchitectureRepository,
     SqlAlchemyClarificationRepository,
     SqlAlchemyProjectRepository,
     SqlAlchemyRequirementSetRepository,
@@ -21,7 +23,12 @@ from khaord.infrastructure.db.repositories import (
     SqlAlchemyUserRepository,
 )
 from khaord.infrastructure.db.session import SessionLocal
-from khaord.infrastructure.llm.models import requirements_language_model, research_language_model
+from khaord.infrastructure.llm.models import (
+    architecture_language_model,
+    requirements_language_model,
+    research_language_model,
+)
+from khaord.infrastructure.ollama.agents.architecture import ArchitectureAgent
 from khaord.infrastructure.ollama.agents.requirements import RequirementsAgent
 from khaord.infrastructure.ollama.agents.research import ResearchAgent
 from khaord.infrastructure.ollama.client import language_model
@@ -80,10 +87,21 @@ def get_research_service(session: SessionDep) -> ResearchService:
     )
 
 
+def get_architecture_service(session: SessionDep) -> ArchitectureService:
+    return ArchitectureService(
+        projects=SqlAlchemyProjectRepository(session),
+        requirement_sets=SqlAlchemyRequirementSetRepository(session),
+        reports=SqlAlchemyResearchReportRepository(session),
+        documents=SqlAlchemyArchitectureRepository(session),
+        architect=ArchitectureAgent(architecture_language_model),
+    )
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]
 RequirementsServiceDep = Annotated[RequirementsService, Depends(get_requirements_service)]
 ResearchServiceDep = Annotated[ResearchService, Depends(get_research_service)]
+ArchitectureServiceDep = Annotated[ArchitectureService, Depends(get_architecture_service)]
 
 
 def get_language_model() -> LanguageModel:

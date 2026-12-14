@@ -59,15 +59,22 @@ def get_research(project_id: UUID, user: CurrentUser, service: ResearchServiceDe
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
+class AgentNote(BaseModel):
+    """What the person wants changed on a new version. Empty on the first run."""
+
+    note: str = ""
+
+
 @router.post(
     "/projects/{project_id}/research",
     response_model=ResearchStateResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def start_research(project_id: UUID, user: CurrentUser, service: ResearchServiceDep):
+def start_research(project_id: UUID, user: CurrentUser, service: ResearchServiceDep, body: AgentNote | None = None):
     """Search the web and save a new version of the report. Takes from a few seconds to a minute."""
     try:
-        return _response(service.research(user.id, project_id))
+        note = body.note if body else ""
+        return _response(service.research(user.id, project_id, note))
     except ResourceNotFound as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except ResearchNotReady as exc:
