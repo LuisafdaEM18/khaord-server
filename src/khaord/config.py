@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # Cloud providers. Each person creates their own key; it lives only in their .env.
     groq_api_key: str = ""
     groq_base_url: str = "https://api.groq.com/openai/v1"
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
     llm_timeout_seconds: float = Field(default=60, gt=0)
 
     # One block per agent: where it runs and which model it uses.
@@ -43,6 +45,8 @@ class Settings(BaseSettings):
     requirements_model: str = "openai/gpt-oss-120b"
     research_provider: Literal["groq", "ollama"] = "groq"
     research_model: str = "openai/gpt-oss-120b"
+    architecture_provider: Literal["groq", "ollama", "deepseek"] = "groq"
+    architecture_model: str = "qwen/qwen3.8-27b"
 
     # Web search for the research agent. Free key at https://app.tavily.com (1,000 searches a month).
     # Without it, the agent still writes a report, from the model's own knowledge and without links.
@@ -56,7 +60,15 @@ class Settings(BaseSettings):
             raise ValueError("JWT_ALGORITHM must be an HMAC algorithm such as HS256")
         return value
 
-    @field_validator("ollama_base_url", "ollama_model", "groq_base_url", "requirements_model", "research_model")
+    @field_validator(
+        "ollama_base_url",
+        "ollama_model",
+        "groq_base_url",
+        "deepseek_base_url",
+        "requirements_model",
+        "research_model",
+        "architecture_model",
+    )
     @classmethod
     def ollama_value_is_present(cls, value: str) -> str:
         cleaned = value.strip().rstrip("/")

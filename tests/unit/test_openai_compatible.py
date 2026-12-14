@@ -37,6 +37,36 @@ def test_sends_the_key_model_and_schema_and_returns_the_content() -> None:
     assert seen["auth"] == "Bearer secret"
     assert seen["body"]["model"] == "some-model"
     assert seen["body"]["response_format"]["json_schema"]["schema"] == {"type": "object"}
+    assert "thinking" not in seen["body"]
+    assert "max_completion_tokens" not in seen["body"]
+
+
+def test_sends_the_completion_cap_when_one_is_set() -> None:
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    model = model_with(handler, max_completion_tokens=4096)
+    assert model.complete(MESSAGES) == "ok"
+    assert seen["body"]["max_completion_tokens"] == 4096
+
+
+def test_json_object_mode_disables_thinking_and_skips_the_schema() -> None:
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"ok": true}'}}]})
+
+    model = model_with(handler, api_key="secret", requires_key=True, json_mode="object")
+    content = model.complete(MESSAGES, json_schema={"type": "object", "properties": {"ok": {"type": "boolean"}}})
+
+    assert content == '{"ok": true}'
+    assert seen["body"]["response_format"] == {"type": "json_object"}
+    assert seen["body"]["thinking"] == {"type": "disabled"}
+    assert "json_schema" not in seen["body"]
 
 
 def test_a_missing_key_fails_without_calling_the_provider() -> None:
