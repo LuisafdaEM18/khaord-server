@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khaord.domain.code_build import CodeBuildStatus
 from khaord.domain.project import ProjectStatus
 from khaord.domain.requirement_set import RequirementSetStatus
 from khaord.domain.run import RunStatus
@@ -176,3 +177,32 @@ class ArchitectureDocumentModel(Base):
     version: Mapped[int] = mapped_column(nullable=False)
     content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CodeBuildModel(Base):
+    __tablename__ = "code_builds"
+    __table_args__ = (
+        UniqueConstraint("project_id", "version", name="uq_code_builds_project_id_version"),
+        _status_check("status", [status.value for status in CodeBuildStatus], "ck_code_builds_status"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    project_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    architecture_document_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("architecture_documents.id", ondelete="SET NULL"),
+        index=True,
+    )
+    version: Mapped[int] = mapped_column(nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    plan: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    files: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
+    error_message: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

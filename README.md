@@ -12,7 +12,7 @@ Este repositorio contiene la API, la orquestación de agentes y la persistencia.
 4. El usuario revisa los requisitos y los **aprueba, edita o rechaza**.
 5. Todo queda guardado para poder pausar y retomar el proceso.
 
-El **agente de investigación** busca productos parecidos, tecnologías y riesgos cuando los requisitos ya están aprobados. El **agente de arquitectura** toma esos requisitos y el informe, y deja el plano (pantallas, datos y API) que el siguiente agente programará. Desarrollo y QA vienen después. Todos viven en `infrastructure/ollama/agents` y usan el puerto `LanguageModel`; cada uno elige en `.env` si su modelo corre en Groq (plan gratis) o en el Ollama local.
+El **agente de investigación** busca productos parecidos, tecnologías y riesgos cuando los requisitos ya están aprobados. El **agente de arquitectura** toma esos requisitos y el informe, y deja el plano (pantallas, datos y API) que el siguiente agente programará. El **agente de desarrollo** convierte ese plano en el código de una app pequeña, archivo por archivo y en segundo plano, y lo entrega como `.zip`. QA viene después. Todos viven en `infrastructure/ollama/agents` y usan el puerto `LanguageModel`; cada uno elige en `.env` si su modelo corre en Groq (plan gratis) o en el Ollama local.
 
 ## Stack
 
@@ -57,13 +57,15 @@ Cada agente nuevo es una clase en `infrastructure/ollama/agents` con `name` y un
 
 ### Modelo de cada agente
 
-Cada agente tiene su bloque en `.env`: dónde corre (`groq` u `ollama`) y qué modelo usa. Arquitectura acepta además `deepseek`, que se cobra. Cambiar un agente a local es cambiar esas dos líneas, sin tocar código.
+Cada agente tiene su bloque en `.env`: dónde corre (`groq` u `ollama`) y qué modelo usa. Arquitectura y Desarrollo aceptan además `deepseek`, que se cobra, y Desarrollo usa `gemini` (Google AI Studio, gratis). Cambiar un agente a local es cambiar esas dos líneas, sin tocar código.
 
 | Agente | Variables | Valor por defecto |
 | --- | --- | --- |
 | Requisitos | `REQUIREMENTS_PROVIDER`, `REQUIREMENTS_MODEL` | `groq`, `openai/gpt-oss-120b` |
 | Investigación | `RESEARCH_PROVIDER`, `RESEARCH_MODEL` | `groq`, `openai/gpt-oss-120b` |
 | Arquitectura | `ARCHITECTURE_PROVIDER`, `ARCHITECTURE_MODEL` | `groq`, `qwen/qwen3.8-27b` |
+| Desarrollo | `DEVELOPMENT_PROVIDER`, `DEVELOPMENT_MODEL` | `gemini`, `gemini-3.5-flash-lite` |
+| Desarrollo (respaldo) | `DEVELOPMENT_FALLBACK_PROVIDER`, `DEVELOPMENT_FALLBACK_MODEL` | `groq`, `openai/gpt-oss-20b` (`none` lo apaga) |
 
 Para pasar un agente al Ollama local, sin costo y sin cupo: `ARCHITECTURE_PROVIDER=ollama` y `ARCHITECTURE_MODEL=gemma2:9b` (necesita unos 8 GB de RAM libres). Un modelo local de ese tamaño se deja detalles del informe; Groq gratis aguanta el plano mejor.
 
@@ -74,6 +76,16 @@ El plan gratis de Groq da 200.000 tokens al día **por modelo**, con la misma `G
 El agente hace tres búsquedas en [Tavily](https://tavily.com) (productos parecidos, tecnologías y riesgos) y luego **una sola** llamada al modelo para escribir el informe. Cada investigación gasta 3 de los 1.000 créditos gratis del mes y unos 3.000 tokens de Groq. Solo se guardan como fuentes los enlaces que devolvió la búsqueda; un enlace que el modelo escriba sin haberlo encontrado se descarta.
 
 Sin `TAVILY_API_KEY`, el informe se genera igual pero sin buscar, sin enlaces y con `searched_web: false`.
+
+### Agente de desarrollo
+
+Escribe mucho texto, así que corre en Gemini 3.5 Flash-Lite: su plan gratis deja generar cientos de miles de tokens por minuto, cuando Groq gratis da 8.000. Si Gemini no responde o se acabó su cupo, ese mismo paso se repite en Groq `openai/gpt-oss-20b`, que tiene su propio cupo; si fallan los dos, espera 30 segundos y lo intenta otra vez, hasta tres veces. Cada archivo guarda qué modelo lo escribió.
+
+1. Con la idea, los requisitos y el último plano de arquitectura, decide la lista de archivos (de 6 a 14) y los comandos para ejecutar la app.
+2. Escribe cada archivo en una llamada aparte, leyendo el contenido de los archivos de los que depende, para que los `import` encajen.
+3. Agrega un `README.md` con el resumen y los pasos, sin gastar otra llamada.
+
+`POST /projects/{id}/development` responde enseguida (`202`) y el trabajo sigue en segundo plano; el cliente consulta `GET` cada pocos segundos para ver cuántos archivos van. Una app pequeña tarda menos de un minuto. Si el servidor se reinicia a mitad, esa versión queda como fallida a los 15 minutos y se puede pedir otra. En el plan gratis, Google puede usar lo que se le envía para mejorar sus modelos: no pongas datos sensibles en las ideas de prueba.
 
 > Se descartó `browser_search` de Groq: abre páginas completas y una sola investigación gastaba los 200.000 tokens del día. La búsqueda con Google de Gemini no tiene plan gratis para cuentas nuevas.
 
@@ -91,6 +103,7 @@ Sin `TAVILY_API_KEY`, el informe se genera igual pero sin buscar, sin enlaces y 
 
 - Una clave gratuita de Groq para requisitos, investigación y arquitectura. Cada persona crea la suya en [console.groq.com](https://console.groq.com) (**API Keys → Create API Key**) y la pone en su `.env` como `GROQ_API_KEY`. No se sube al repositorio. El plan gratis no pide tarjeta.
 - Una clave gratuita de Tavily para la búsqueda web del agente de investigación, sin tarjeta. Cada persona crea la suya en [app.tavily.com](https://app.tavily.com) y la pone en su `.env` como `TAVILY_API_KEY`.
+- Una clave gratuita de Google AI Studio para el agente de desarrollo, sin tarjeta. Cada persona crea la suya en [aistudio.google.com](https://aistudio.google.com) (**Get API key → Create API key**) y la pone en su `.env` como `GEMINI_API_KEY`. Sin ella, Desarrollo usa directamente el respaldo de Groq.
 
 Ollama solo hace falta para los agentes configurados en local. La API de usuarios y proyectos arranca igual sin clave ni Ollama; los endpoints de requisitos responden `503` hasta que el modelo esté disponible.
 
@@ -150,6 +163,9 @@ Con PostgreSQL y el modelo de Requisitos disponibles la respuesta es `200` y `"s
 | `POST` | `/requirement-sets/{id}/reject` | Bearer. Descarta el borrador y pide uno nuevo con un comentario |
 | `POST` | `/projects/{id}/research` | Bearer. El agente investiga y guarda una nueva versión del informe (unos segundos). `409` si los requisitos no están aprobados |
 | `GET` | `/projects/{id}/research` | Bearer. Última versión del informe, o `report: null` si todavía no hay |
+| `POST` | `/projects/{id}/development` | Bearer. Empieza a escribir una nueva versión del código y responde `202` enseguida. `409` sin requisitos aprobados y plano de arquitectura, o si ya hay una en curso |
+| `GET` | `/projects/{id}/development` | Bearer. Última versión: `status` (`running`, `completed`, `failed`), el plan y los archivos escritos hasta ahora |
+| `GET` | `/projects/{id}/development/download` | Bearer. La última versión terminada como `.zip`. `409` si todavía no hay una |
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/auth/register \

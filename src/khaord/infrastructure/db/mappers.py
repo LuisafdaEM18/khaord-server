@@ -1,5 +1,6 @@
 from khaord.domain.architecture import ArchitectureDocument
 from khaord.domain.clarification import Clarification
+from khaord.domain.code_build import CodeBuild, CodeBuildStatus
 from khaord.domain.project import Project, ProjectStatus
 from khaord.domain.requirement_set import RequirementSet, RequirementSetStatus
 from khaord.domain.research_report import ResearchReport
@@ -8,6 +9,7 @@ from khaord.domain.user import User
 from khaord.infrastructure.db.models import (
     ArchitectureDocumentModel,
     ClarificationModel,
+    CodeBuildModel,
     ProjectModel,
     RequirementSetModel,
     ResearchReportModel,
@@ -195,4 +197,36 @@ def to_architecture_document_model(document: ArchitectureDocument) -> Architectu
         version=document.version,
         content=dict(document.content),
         created_at=document.created_at,
+    )
+
+
+def to_code_build(row: CodeBuildModel) -> CodeBuild:
+    return CodeBuild(
+        id=row.id,
+        project_id=row.project_id,
+        architecture_document_id=row.architecture_document_id,
+        version=row.version,
+        status=CodeBuildStatus(row.status),
+        plan=dict(row.plan or {}),
+        files=list(row.files or []),
+        error_message=row.error_message,
+        created_at=row.created_at,
+        updated_at=row.updated_at,
+        finished_at=row.finished_at,
+    )
+
+
+def to_code_build_model(build: CodeBuild) -> CodeBuildModel:
+    return CodeBuildModel(
+        id=build.id,
+        project_id=build.project_id,
+        architecture_document_id=build.architecture_document_id,
+        version=build.version,
+        status=build.status.value,
+        plan=dict(build.plan),
+        files=list(build.files),
+        error_message=build.error_message,
+        created_at=build.created_at,
+        updated_at=build.updated_at,
+        finished_at=build.finished_at,
     )

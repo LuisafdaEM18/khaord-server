@@ -42,5 +42,13 @@ class ArchitectureNotReady(Exception):
     """Raised when architecture is asked for before the project has a research report."""
 
 
+class DevelopmentNotReady(Exception):
+    """Raised when code is asked for before the requirements are approved and an architecture exists."""
+
+
+class DevelopmentInProgress(Exception):
+    """Raised when a new build is asked for while the previous one is still being written."""
+
+
 class ProjectLocked(Exception):
     """Raised when a project change no longer fits its stage (e.g. a new idea after the agents started)."""

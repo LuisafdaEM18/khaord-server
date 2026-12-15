@@ -1,5 +1,6 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -12,10 +13,12 @@ from khaord.application.projects import ProjectService
 from khaord.application.requirements import RequirementsService
 from khaord.application.research import ResearchService
 from khaord.application.architecture import ArchitectureService
+from khaord.application.development import DevelopmentService
 from khaord.domain.user import User
 from khaord.infrastructure.db.repositories import (
     SqlAlchemyArchitectureRepository,
     SqlAlchemyClarificationRepository,
+    SqlAlchemyCodeBuildRepository,
     SqlAlchemyProjectRepository,
     SqlAlchemyRequirementSetRepository,
     SqlAlchemyResearchReportRepository,
@@ -25,10 +28,12 @@ from khaord.infrastructure.db.repositories import (
 from khaord.infrastructure.db.session import SessionLocal
 from khaord.infrastructure.llm.models import (
     architecture_language_model,
+    development_language_models,
     requirements_language_model,
     research_language_model,
 )
 from khaord.infrastructure.ollama.agents.architecture import ArchitectureAgent
+from khaord.infrastructure.ollama.agents.development import DevelopmentAgent
 from khaord.infrastructure.ollama.agents.requirements import RequirementsAgent
 from khaord.infrastructure.ollama.agents.research import ResearchAgent
 from khaord.infrastructure.ollama.client import language_model
@@ -97,11 +102,40 @@ def get_architecture_service(session: SessionDep) -> ArchitectureService:
     )
 
 
+def _development_service(session: Session) -> DevelopmentService:
+    return DevelopmentService(
+        projects=SqlAlchemyProjectRepository(session),
+        requirement_sets=SqlAlchemyRequirementSetRepository(session),
+        documents=SqlAlchemyArchitectureRepository(session),
+        builds=SqlAlchemyCodeBuildRepository(session),
+        developer=DevelopmentAgent(development_language_models),
+        # Commit each saved step, so other requests see the build and its progress right away.
+        checkpoint=session.commit,
+    )
+
+
+def get_development_service(session: SessionDep) -> DevelopmentService:
+    return _development_service(session)
+
+
+def run_build(build_id: UUID) -> None:
+    """Write a build after the response is sent, with its own session (the request's is closed)."""
+    with SessionLocal() as session:
+        _development_service(session).run(build_id)
+        session.commit()
+
+
+def get_build_runner() -> Callable[[UUID], None]:
+    return run_build
+
+
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 ProjectServiceDep = Annotated[ProjectService, Depends(get_project_service)]
 RequirementsServiceDep = Annotated[RequirementsService, Depends(get_requirements_service)]
 ResearchServiceDep = Annotated[ResearchService, Depends(get_research_service)]
 ArchitectureServiceDep = Annotated[ArchitectureService, Depends(get_architecture_service)]
+DevelopmentServiceDep = Annotated[DevelopmentService, Depends(get_development_service)]
+BuildRunnerDep = Annotated[Callable[[UUID], None], Depends(get_build_runner)]
 
 
 def get_language_model() -> LanguageModel:

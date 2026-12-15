@@ -7,6 +7,7 @@ from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project
 from khaord.domain.requirement_set import RequirementSet
 from khaord.domain.architecture import ArchitectureDocument
+from khaord.domain.code_build import CodeBuild
 from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run
 from khaord.domain.user import User
@@ -109,3 +110,15 @@ class ArchitectureRepository(Protocol):
     def list_by_project(self, project_id: UUID) -> list[ArchitectureDocument]:
         """Newest version first."""
         ...
+
+
+class CodeBuildRepository(Protocol):
+    def add(self, build: CodeBuild) -> CodeBuild: ...
+
+    def get_by_id(self, build_id: UUID) -> CodeBuild | None: ...
+
+    def list_by_project(self, project_id: UUID) -> list[CodeBuild]:
+        """Newest version first."""
+        ...
+
+    def save(self, build: CodeBuild) -> CodeBuild: ...
