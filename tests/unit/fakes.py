@@ -7,9 +7,12 @@ from uuid import UUID, uuid4
 from khaord.application.model import WebSource
 from khaord.application.requirements import Analysis, DraftRequirement, QuestionRound
 from khaord.application.architecture import ArchitecturePlan
+from khaord.application.development import Brief, CodePlan, PlannedFile, WrittenFile
+from khaord.application.exceptions import ModelUnavailable
 from khaord.application.research import ResearchFindings
 from khaord.domain.architecture import ArchitectureDocument
 from khaord.domain.clarification import Clarification
+from khaord.domain.code_build import CodeBuild
 from khaord.domain.project import Project, ProjectStatus
 from khaord.domain.requirement_set import RequirementSet, RequirementSetStatus
 from khaord.domain.research_report import ResearchReport
@@ -169,3 +172,51 @@ def make_requirement_set(sets: Sets, project: Project, status: RequirementSetSta
             updated_at=now,
         )
     )
+
+
+class Builds(_Store):
+    def list_by_project(self, project_id: UUID) -> list[CodeBuild]:
+        return sorted((b for b in self.rows.values() if b.project_id == project_id), key=lambda b: b.version, reverse=True)
+
+
+def make_document(documents: Documents, project: Project) -> ArchitectureDocument:
+    return documents.add(
+        ArchitectureDocument(
+            id=uuid4(),
+            project_id=project.id,
+            research_report_id=None,
+            version=len(documents.list_by_project(project.id)) + 1,
+            content=PLAN.content,
+            created_at=datetime.now(timezone.utc),
+        )
+    )
+
+
+CODE_PLAN = CodePlan(
+    summary="Una app de torneos con Express y React.",
+    files=[
+        PlannedFile("backend/db.js", "Conexión a la base"),
+        PlannedFile("backend/server.js", "Servidor Express", depends_on=["backend/db.js"]),
+    ],
+    run_steps=["cd backend && npm install && npm start"],
+)
+
+
+class ScriptedDeveloper:
+    """Plans CODE_PLAN and writes `// <path>` for each file. `fail_on` makes that file fail."""
+
+    def __init__(self, plan: CodePlan = CODE_PLAN, fail_on: str | None = None) -> None:
+        self._plan = plan
+        self._fail_on = fail_on
+        self.briefs: list[Brief] = []
+        self.written: list[tuple[str, dict]] = []
+
+    def plan(self, brief: Brief) -> CodePlan:
+        self.briefs.append(brief)
+        return self._plan
+
+    def write(self, brief: Brief, plan: CodePlan, file: PlannedFile, written: dict[str, str]) -> WrittenFile:
+        if file.path == self._fail_on:
+            raise ModelUnavailable("quota")
+        self.written.append((file.path, dict(written)))
+        return WrittenFile(content=f"// {file.path}\n", model="gemini/test")
