@@ -1,3 +1,4 @@
+from khaord.domain.architecture import ArchitectureDocument
 from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project, ProjectStatus
 from khaord.domain.requirement_set import RequirementSet, RequirementSetStatus
@@ -5,6 +6,7 @@ from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run, RunStatus
 from khaord.domain.user import User
 from khaord.infrastructure.db.models import (
+    ArchitectureDocumentModel,
     ClarificationModel,
     ProjectModel,
     RequirementSetModel,
@@ -171,4 +173,26 @@ def to_research_report_model(report: ResearchReport) -> ResearchReportModel:
         sources=list(report.sources),
         searched_web=report.searched_web,
         created_at=report.created_at,
+    )
+
+
+def to_architecture_document(row: ArchitectureDocumentModel) -> ArchitectureDocument:
+    return ArchitectureDocument(
+        id=row.id,
+        project_id=row.project_id,
+        research_report_id=row.research_report_id,
+        version=row.version,
+        content=dict(row.content or {}),
+        created_at=row.created_at,
+    )
+
+
+def to_architecture_document_model(document: ArchitectureDocument) -> ArchitectureDocumentModel:
+    return ArchitectureDocumentModel(
+        id=document.id,
+        project_id=document.project_id,
+        research_report_id=document.research_report_id,
+        version=document.version,
+        content=dict(document.content),
+        created_at=document.created_at,
     )

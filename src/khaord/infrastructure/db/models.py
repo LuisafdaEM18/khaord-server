@@ -153,3 +153,26 @@ class ResearchReportModel(Base):
     sources: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
     searched_web: Mapped[bool] = mapped_column(Boolean, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class ArchitectureDocumentModel(Base):
+    __tablename__ = "architecture_documents"
+    __table_args__ = (
+        UniqueConstraint("project_id", "version", name="uq_architecture_documents_project_id_version"),
+    )
+
+    id: Mapped[UUID] = mapped_column(PGUUID(as_uuid=True), primary_key=True)
+    project_id: Mapped[UUID] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("projects.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    research_report_id: Mapped[UUID | None] = mapped_column(
+        PGUUID(as_uuid=True),
+        ForeignKey("research_reports.id", ondelete="SET NULL"),
+        index=True,
+    )
+    version: Mapped[int] = mapped_column(nullable=False)
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -12,7 +12,7 @@ Este repositorio contiene la API, la orquestación de agentes y la persistencia.
 4. El usuario revisa los requisitos y los **aprueba, edita o rechaza**.
 5. Todo queda guardado para poder pausar y retomar el proceso.
 
-Después del MVP, el **agente de investigación** busca en la web productos parecidos, tecnologías y riesgos una vez aprobados los requisitos. Los agentes de arquitectura, desarrollo y QA vienen después. Todos viven en `infrastructure/ollama/agents` y usan el puerto `LanguageModel`; cada uno elige en `.env` si su modelo corre en la nube o en el Ollama local.
+El **agente de investigación** busca productos parecidos, tecnologías y riesgos cuando los requisitos ya están aprobados. El **agente de arquitectura** toma esos requisitos y el informe, y deja el plano (pantallas, datos y API) que el siguiente agente programará. Desarrollo y QA vienen después. Todos viven en `infrastructure/ollama/agents` y usan el puerto `LanguageModel`; cada uno elige en `.env` si su modelo corre en Groq (plan gratis) o en el Ollama local.
 
 ## Stack
 
@@ -57,16 +57,17 @@ Cada agente nuevo es una clase en `infrastructure/ollama/agents` con `name` y un
 
 ### Modelo de cada agente
 
-Cada agente tiene su bloque en `.env`: dónde corre (`groq` o `ollama`) y qué modelo usa. Cambiar un agente de la nube a local es cambiar esas dos líneas, sin tocar código.
+Cada agente tiene su bloque en `.env`: dónde corre (`groq` u `ollama`) y qué modelo usa. Arquitectura acepta además `deepseek`, que se cobra. Cambiar un agente a local es cambiar esas dos líneas, sin tocar código.
 
 | Agente | Variables | Valor por defecto |
 | --- | --- | --- |
 | Requisitos | `REQUIREMENTS_PROVIDER`, `REQUIREMENTS_MODEL` | `groq`, `openai/gpt-oss-120b` |
 | Investigación | `RESEARCH_PROVIDER`, `RESEARCH_MODEL` | `groq`, `openai/gpt-oss-120b` |
+| Arquitectura | `ARCHITECTURE_PROVIDER`, `ARCHITECTURE_MODEL` | `groq`, `qwen/qwen3.8-27b` |
 
-Para pasar Requisitos al Ollama local: `REQUIREMENTS_PROVIDER=ollama` y `REQUIREMENTS_MODEL=gemma2:9b` (necesita unos 8 GB de RAM libres).
+Para pasar un agente al Ollama local, sin costo y sin cupo: `ARCHITECTURE_PROVIDER=ollama` y `ARCHITECTURE_MODEL=gemma2:9b` (necesita unos 8 GB de RAM libres). Un modelo local de ese tamaño se deja detalles del informe; Groq gratis aguanta el plano mejor.
 
-El plan gratis de Groq da 200.000 tokens al día **por modelo**, y Requisitos e Investigación comparten el mismo por defecto. Si se acaba, `RESEARCH_MODEL=qwen/qwen3.8-27b` le da a Investigación un cupo propio.
+El plan gratis de Groq da 200.000 tokens al día **por modelo**, con la misma `GROQ_API_KEY`. Requisitos e Investigación comparten `openai/gpt-oss-120b`. Arquitectura usa `qwen/qwen3.8-27b` para tener su propio cupo. Los tres aceptan JSON estricto. Si el cupo del día se acaba, el agente responde que no está disponible hasta que se reinicie.
 
 ### Búsqueda web del agente de investigación
 
@@ -88,7 +89,7 @@ Sin `TAVILY_API_KEY`, el informe se genera igual pero sin buscar, sin enlaces y 
 - Python 3.11 o superior
 - Docker, para levantar PostgreSQL
 
-- Una clave gratuita de Groq para los agentes en la nube. Cada persona crea la suya en [console.groq.com](https://console.groq.com) (**API Keys → Create API Key**) y la pone en su `.env` como `GROQ_API_KEY`. No se sube al repositorio.
+- Una clave gratuita de Groq para requisitos, investigación y arquitectura. Cada persona crea la suya en [console.groq.com](https://console.groq.com) (**API Keys → Create API Key**) y la pone en su `.env` como `GROQ_API_KEY`. No se sube al repositorio. El plan gratis no pide tarjeta.
 - Una clave gratuita de Tavily para la búsqueda web del agente de investigación, sin tarjeta. Cada persona crea la suya en [app.tavily.com](https://app.tavily.com) y la pone en su `.env` como `TAVILY_API_KEY`.
 
 Ollama solo hace falta para los agentes configurados en local. La API de usuarios y proyectos arranca igual sin clave ni Ollama; los endpoints de requisitos responden `503` hasta que el modelo esté disponible.

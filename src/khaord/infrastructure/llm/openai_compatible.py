@@ -1,5 +1,5 @@
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -12,8 +12,12 @@ _PROBE_TIMEOUT_SECONDS = 2.0
 class OpenAICompatibleLanguageModel:
     """Chat completions over the OpenAI-compatible API.
 
-    Groq, Google AI Studio, OpenRouter, Mistral and Ollama (`/v1`) all speak it, so one client serves
-    every agent; only the base URL, key and model change.
+    Groq, DeepSeek, Google AI Studio, OpenRouter, Mistral and Ollama (`/v1`) all speak it, so one
+    client serves every agent; only the base URL, key and model change.
+
+    `json_mode="schema"` asks for Groq's strict JSON schema. DeepSeek answers JSON with
+    `json_mode="object"` (`response_format.type = json_object`) and thinking turned off, so the
+    completion is the JSON itself and not a reasoning trace.
     """
 
     def __init__(
@@ -23,9 +27,13 @@ class OpenAICompatibleLanguageModel:
         timeout_seconds: float,
         api_key: str = "",
         requires_key: bool = False,
+        json_mode: Literal["schema", "object"] = "schema",
+        max_completion_tokens: int | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._model = model
+        self._json_mode = json_mode
+        self._max_completion_tokens = max_completion_tokens
         self._missing_key = requires_key and not api_key
         headers = {"Content-Type": "application/json", "User-Agent": "khaord-server"}
         if api_key:
@@ -51,11 +59,17 @@ class OpenAICompatibleLanguageModel:
             "model": self._model,
             "messages": [{"role": m.role.value, "content": m.content} for m in messages],
         }
+        if self._max_completion_tokens is not None:
+            body["max_completion_tokens"] = self._max_completion_tokens
         if json_schema is not None:
-            body["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {"name": "response", "schema": dict(json_schema), "strict": True},
-            }
+            if self._json_mode == "object":
+                body["response_format"] = {"type": "json_object"}
+                body["thinking"] = {"type": "disabled"}
+            else:
+                body["response_format"] = {
+                    "type": "json_schema",
+                    "json_schema": {"name": "response", "schema": dict(json_schema), "strict": True},
+                }
 
         try:
             response = self._client.post("chat/completions", json=body)
@@ -71,7 +85,7 @@ class OpenAICompatibleLanguageModel:
             content = response.json()["choices"][0]["message"]["content"]
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise ModelUnavailable("The model provider returned an unexpected response") from exc
-        if not content:
+        if not isinstance(content, str) or not content.strip():
             raise ModelUnavailable("The model provider returned an empty completion")
         return content
 

@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from khaord.application.exceptions import EmailAlreadyRegistered
+from khaord.domain.architecture import ArchitectureDocument
 from khaord.domain.clarification import Clarification
 from khaord.domain.project import Project
 from khaord.domain.requirement_set import RequirementSet
@@ -13,6 +14,8 @@ from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run
 from khaord.domain.user import User
 from khaord.infrastructure.db.mappers import (
+    to_architecture_document,
+    to_architecture_document_model,
     to_clarification,
     to_clarification_model,
     to_project,
@@ -27,6 +30,7 @@ from khaord.infrastructure.db.mappers import (
     to_user_model,
 )
 from khaord.infrastructure.db.models import (
+    ArchitectureDocumentModel,
     ClarificationModel,
     ProjectModel,
     RequirementSetModel,
@@ -202,3 +206,22 @@ class SqlAlchemyResearchReportRepository:
             .order_by(ResearchReportModel.version.desc())
         )
         return [to_research_report(row) for row in rows]
+
+
+class SqlAlchemyArchitectureRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, document: ArchitectureDocument) -> ArchitectureDocument:
+        row = to_architecture_document_model(document)
+        self._session.add(row)
+        self._session.flush()
+        return to_architecture_document(row)
+
+    def list_by_project(self, project_id: UUID) -> list[ArchitectureDocument]:
+        rows = self._session.scalars(
+            select(ArchitectureDocumentModel)
+            .where(ArchitectureDocumentModel.project_id == project_id)
+            .order_by(ArchitectureDocumentModel.version.desc())
+        )
+        return [to_architecture_document(row) for row in rows]
