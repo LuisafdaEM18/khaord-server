@@ -3,7 +3,7 @@ from typing import Literal
 from khaord.config import settings
 from khaord.infrastructure.llm.openai_compatible import OpenAICompatibleLanguageModel
 
-Provider = Literal["groq", "ollama", "deepseek"]
+Provider = Literal["groq", "ollama", "deepseek", "gemini"]
 
 #: DeepSeek's architecture call reads the whole requirements list and the research report.
 _DEEPSEEK_TIMEOUT_SECONDS = 120.0
@@ -22,6 +22,15 @@ def build_language_model(
             model=model,
             timeout_seconds=settings.llm_timeout_seconds,
             api_key=settings.groq_api_key,
+            requires_key=True,
+            max_completion_tokens=max_completion_tokens,
+        )
+    if provider == "gemini":
+        return OpenAICompatibleLanguageModel(
+            base_url=settings.gemini_base_url,
+            model=model,
+            timeout_seconds=settings.llm_timeout_seconds,
+            api_key=settings.gemini_api_key,
             requires_key=True,
             max_completion_tokens=max_completion_tokens,
         )
@@ -58,3 +67,17 @@ architecture_language_model = build_language_model(
     settings.architecture_model,
     max_completion_tokens=4096 if settings.architecture_provider == "groq" else None,
 )
+
+
+def _development_model(provider: Provider, model: str) -> tuple[str, OpenAICompatibleLanguageModel]:
+    # On Groq a file plus its context must fit the free 8,000 tokens a minute.
+    cap = 4096 if provider == "groq" else None
+    return f"{provider}/{model}", build_language_model(provider, model, max_completion_tokens=cap)
+
+
+#: Tried in order on every call: the main model first, then the fallback.
+development_language_models = [_development_model(settings.development_provider, settings.development_model)]
+if settings.development_fallback_provider != "none":
+    development_language_models.append(
+        _development_model(settings.development_fallback_provider, settings.development_fallback_model)
+    )
