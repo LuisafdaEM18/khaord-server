@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from khaord.application.exceptions import EmailAlreadyRegistered
 from khaord.domain.architecture import ArchitectureDocument
 from khaord.domain.clarification import Clarification
+from khaord.domain.code_build import CodeBuild
 from khaord.domain.project import Project
 from khaord.domain.requirement_set import RequirementSet
 from khaord.domain.research_report import ResearchReport
@@ -18,6 +19,8 @@ from khaord.infrastructure.db.mappers import (
     to_architecture_document_model,
     to_clarification,
     to_clarification_model,
+    to_code_build,
+    to_code_build_model,
     to_project,
     to_project_model,
     to_requirement_set,
@@ -32,6 +35,7 @@ from khaord.infrastructure.db.mappers import (
 from khaord.infrastructure.db.models import (
     ArchitectureDocumentModel,
     ClarificationModel,
+    CodeBuildModel,
     ProjectModel,
     RequirementSetModel,
     ResearchReportModel,
@@ -225,3 +229,31 @@ class SqlAlchemyArchitectureRepository:
             .order_by(ArchitectureDocumentModel.version.desc())
         )
         return [to_architecture_document(row) for row in rows]
+
+
+class SqlAlchemyCodeBuildRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, build: CodeBuild) -> CodeBuild:
+        row = to_code_build_model(build)
+        self._session.add(row)
+        self._session.flush()
+        return to_code_build(row)
+
+    def get_by_id(self, build_id: UUID) -> CodeBuild | None:
+        row = self._session.get(CodeBuildModel, build_id)
+        return to_code_build(row) if row is not None else None
+
+    def list_by_project(self, project_id: UUID) -> list[CodeBuild]:
+        rows = self._session.scalars(
+            select(CodeBuildModel)
+            .where(CodeBuildModel.project_id == project_id)
+            .order_by(CodeBuildModel.version.desc())
+        )
+        return [to_code_build(row) for row in rows]
+
+    def save(self, build: CodeBuild) -> CodeBuild:
+        row = self._session.merge(to_code_build_model(build))
+        self._session.flush()
+        return to_code_build(row)
