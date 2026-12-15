@@ -50,12 +50,18 @@ class WrittenFile:
 
 @dataclass(frozen=True, slots=True)
 class Brief:
-    """What every call of the agent reads about the project."""
+    """What every call of the agent reads about the project.
+
+    `revise` is a correction of code that already exists. `previous` is that version:
+    `(path, content, model)` for every file except the README.
+    """
 
     idea: str
     requirements: Sequence[dict[str, Any]]
     architecture: dict[str, Any]
     note: str = ""
+    revise: bool = False
+    previous: tuple[tuple[str, str, str], ...] = ()
 
 
 class Developer(Protocol):
@@ -105,8 +111,12 @@ class DevelopmentService:
         builds = self._builds.list_by_project(project.id)
         return self._expire_if_stale(builds[0]) if builds else None
 
-    def start(self, user_id: UUID, project_id: UUID, note: str = "") -> CodeBuild:
-        """Save a new build in `running`. The caller then runs `run(build.id)` in the background."""
+    def start(self, user_id: UUID, project_id: UUID, note: str = "", *, revise: bool = False) -> CodeBuild:
+        """Save a new build in `running`. The caller then runs `run(build.id)` in the background.
+
+        `revise` corrects the latest finished version: the agent rewrites only what the note asks
+        for, and the rest of the files are copied across.
+        """
         project = self._own_project(user_id, project_id)
         sets = self._sets.list_by_project(project.id)
         if not sets or sets[0].status is not RequirementSetStatus.APPROVED:
@@ -127,7 +137,7 @@ class DevelopmentService:
                 architecture_document_id=documents[0].id,
                 version=previous[0].version + 1 if previous else 1,
                 status=CodeBuildStatus.RUNNING,
-                plan={"note": note.strip()},
+                plan={"note": note.strip(), "revise": revise},
                 files=[],
                 error_message=None,
                 created_at=now,
@@ -146,9 +156,9 @@ class DevelopmentService:
         try:
             brief = self._brief(build)
             plan = self._developer.plan(brief)
-            build = self._save(build, plan=_plan_dict(plan, build.plan.get("note", "")))
+            build = self._save(build, plan=_plan_dict(plan, brief.note, brief.revise))
 
-            written: dict[str, str] = {}
+            written: dict[str, str] = {path: content for path, content, _model in brief.previous} if brief.revise else {}
             for planned in plan.files:
                 result = self._developer.write(brief, plan, planned, written)
                 written[planned.path] = result.content
@@ -157,9 +167,18 @@ class DevelopmentService:
                     files=[*build.files, {"path": planned.path, "content": result.content, "model": result.model}],
                 )
 
+            kept = [
+                {"path": path, "content": content, "model": model}
+                for path, content, model in brief.previous
+                if path not in {item["path"] for item in build.files}
+            ]
             project = self._projects.get_by_id(build.project_id)
             name = project.name if project else "Proyecto"
-            files = [*build.files, {"path": README, "content": readme(name, plan), "model": "khaord"}]
+            files = [
+                *build.files,
+                *kept,
+                {"path": README, "content": readme(name, _with_kept(plan, brief.previous)), "model": "khaord"},
+            ]
             return self._save(build, files=files, status=CodeBuildStatus.COMPLETED, finished_at=_now())
         except Exception as exc:  # noqa: BLE001 - the build must end in a saved state either way
             return self._save(build, status=CodeBuildStatus.FAILED, error_message=str(exc) or type(exc).__name__, finished_at=_now())
@@ -171,7 +190,27 @@ class DevelopmentService:
         sets = self._sets.list_by_project(build.project_id)
         if project is None or document is None or not sets:
             raise DevelopmentNotReady("The project changed while the build was starting")
-        return Brief(project.idea_description, sets[0].items, document.content, build.plan.get("note", ""))
+        revise = bool(build.plan.get("revise"))
+        return Brief(
+            project.idea_description,
+            sets[0].items,
+            document.content,
+            build.plan.get("note", ""),
+            revise,
+            self._previous_files(build) if revise else (),
+        )
+
+    def _previous_files(self, build: CodeBuild) -> tuple[tuple[str, str, str], ...]:
+        """The newest finished version before this one, without the README the app writes itself."""
+        for older in self._builds.list_by_project(build.project_id):
+            if older.id == build.id or older.status is not CodeBuildStatus.COMPLETED:
+                continue
+            return tuple(
+                (file["path"], file["content"], file.get("model", "khaord"))
+                for file in older.files
+                if file.get("path") and file["path"] != README
+            )
+        return ()
 
     def _save(self, build: CodeBuild, **changes: Any) -> CodeBuild:
         saved = self._builds.save(replace(build, **changes, updated_at=_now()))
@@ -195,10 +234,18 @@ class DevelopmentService:
         return project
 
 
-def _plan_dict(plan: CodePlan, note: str) -> dict[str, Any]:
+def _with_kept(plan: CodePlan, previous: tuple[tuple[str, str, str], ...]) -> CodePlan:
+    """The files the agent rewrote, plus the ones copied from the previous version."""
+    planned = {item.path for item in plan.files}
+    kept = [PlannedFile(path, "Se conserva de la versión anterior.") for path, _content, _model in previous if path not in planned]
+    return CodePlan(plan.summary, [*plan.files, *kept], plan.run_steps)
+
+
+def _plan_dict(plan: CodePlan, note: str, revise: bool = False) -> dict[str, Any]:
     return {
         "summary": plan.summary,
         "files": [{"path": f.path, "purpose": f.purpose, "depends_on": list(f.depends_on)} for f in plan.files],
         "run_steps": list(plan.run_steps),
         "note": note,
+        "revise": revise,
     }

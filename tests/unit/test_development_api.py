@@ -65,6 +65,24 @@ def test_start_runs_in_the_background_and_the_zip_has_every_file(setup) -> None:
     assert names == ["backend/db.js", "backend/server.js", "README.md"]
 
 
+def test_a_revision_keeps_the_note_and_the_flag(setup) -> None:
+    client, projects, sets, documents, _service = setup
+    project = make_project(projects, USER.id)
+    make_requirement_set(sets, project, RequirementSetStatus.APPROVED)
+    make_document(documents, project)
+
+    started = client.post(
+        f"/projects/{project.id}/development",
+        json={"note": "RF-01 no cumple: valida la fecha", "revise": True},
+    )
+    assert started.status_code == 202
+
+    build = client.get(f"/projects/{project.id}/development").json()["build"]
+    assert build["status"] == "completed"
+    assert build["plan"]["revise"] is True
+    assert build["plan"]["note"] == "RF-01 no cumple: valida la fecha"
+
+
 def test_someone_elses_project_is_not_found(setup) -> None:
     client, *_ = setup
     for request in (client.get, client.post):

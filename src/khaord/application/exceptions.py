@@ -46,6 +46,10 @@ class DevelopmentNotReady(Exception):
     """Raised when code is asked for before the requirements are approved and an architecture exists."""
 
 
+class QaNotReady(Exception):
+    """Raised when a review is asked for before a finished build exists."""
+
+
 class DevelopmentInProgress(Exception):
     """Raised when a new build is asked for while the previous one is still being written."""
 
