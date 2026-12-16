@@ -16,6 +16,18 @@ from khaord.infrastructure.ollama.agents.base import Agent
 _PROMPTS = Path(__file__).resolve().parents[2] / "agents" / "prompts"
 _PLAN_PROMPT = (_PROMPTS / "development_plan.md").read_text(encoding="utf-8")
 _FILE_PROMPT = (_PROMPTS / "development_file.md").read_text(encoding="utf-8")
+#: Added only when QA sends the code back. The base prompts stay for a first version.
+_CORRECTION_PLAN = (
+    "Corrección de la versión que ya existe. No armes una aplicación nueva.\n"
+    "En `files` incluye solo los archivos que hay que cambiar para resolver los hallazgos.\n"
+    "Conserva las mismas rutas. No agregues archivos salvo que un hallazgo lo exija.\n"
+    "Los que no listes se conservan tal cual. Un solo archivo basta si con eso se corrige."
+)
+_CORRECTION_FILE = (
+    "Esto es una corrección. El archivo ya existe: consérvalo y cambia solo lo que piden los hallazgos. "
+    "Devuelve el archivo completo. No borres lo que ya cumplía."
+)
+_PREVIOUS_FILE_CHARS = 12_000
 
 _ATTEMPTS = 2
 MAX_FILES = 16
@@ -131,11 +143,17 @@ class DevelopmentAgent(Agent):
         self._wait_seconds = wait_seconds
 
     def plan(self, brief: Brief) -> CodePlan:
-        messages = [ModelMessage(ModelRole.SYSTEM, _PLAN_PROMPT), ModelMessage(ModelRole.USER, _brief_text(brief))]
+        user = _brief_text(brief)
+        if brief.revise:
+            names = "\n".join(f"- {path}" for path, _content, _model in brief.previous)
+            user += f"\n\n{_CORRECTION_PLAN}\n\nArchivos de la versión actual:\n{names}"
+        messages = [ModelMessage(ModelRole.SYSTEM, _PLAN_PROMPT), ModelMessage(ModelRole.USER, user)]
+        known = {path for path, _content, _model in brief.previous}
+        minimum = 1 if brief.revise else 2
         for _ in range(_ATTEMPTS):
             raw, _model = self._ask(messages, PLAN_SCHEMA)
             try:
-                plan = self._to_plan(_Plan.model_validate_json(raw))
+                plan = self._to_plan(_Plan.model_validate_json(raw), minimum=minimum, known=known)
             except ValidationError:
                 continue
             if plan is not None:
@@ -150,14 +168,20 @@ class DevelopmentAgent(Agent):
             if content and budget > 0:
                 context.append(f"--- {path}\n{content[:budget]}")
                 budget -= len(content)
+        user = (
+            f"{_brief_text(brief)}\n\nArchivos del proyecto:\n{listing}"
+            + (f"\n\nArchivos de los que depende:\n" + "\n\n".join(context) if context else "")
+            + f"\n\nEscribe ahora `{file.path}`: {file.purpose}"
+        )
+        if brief.revise:
+            current = next((content for path, content, _model in brief.previous if path == file.path), "")
+            if current:
+                user += f"\n\nVersión actual de `{file.path}`:\n{current[:_PREVIOUS_FILE_CHARS]}"
+                if len(current) > _PREVIOUS_FILE_CHARS:
+                    user += "\n[cortado]"
         messages = [
-            ModelMessage(ModelRole.SYSTEM, _FILE_PROMPT),
-            ModelMessage(
-                ModelRole.USER,
-                f"{_brief_text(brief)}\n\nArchivos del proyecto:\n{listing}"
-                + (f"\n\nArchivos de los que depende:\n" + "\n\n".join(context) if context else "")
-                + f"\n\nEscribe ahora `{file.path}`: {file.purpose}",
-            ),
+            ModelMessage(ModelRole.SYSTEM, f"{_FILE_PROMPT}\n\n{_CORRECTION_FILE}" if brief.revise else _FILE_PROMPT),
+            ModelMessage(ModelRole.USER, user),
         ]
         for _ in range(_ATTEMPTS):
             raw, model = self._ask(messages, None)
@@ -179,17 +203,17 @@ class DevelopmentAgent(Agent):
         raise ModelUnavailable(f"No development model answered: {last}")
 
     @staticmethod
-    def _to_plan(output: _Plan) -> CodePlan | None:
+    def _to_plan(output: _Plan, *, minimum: int = 2, known: set[str] | None = None) -> CodePlan | None:
         files: list[PlannedFile] = []
         for item in output.files:
             path = safe_path(item.path)
             if path is None or path.lower() == README.lower() or any(f.path == path for f in files):
                 continue
-            earlier = {f.path for f in files}
-            depends = [p for p in (safe_path(d) for d in item.depends_on) if p in earlier]
+            earlier = {f.path for f in files} | (known or set())
+            depends = [p for p in (safe_path(d) for d in item.depends_on) if p in earlier and p != path]
             files.append(PlannedFile(path=path, purpose=item.purpose.strip(), depends_on=depends))
         files = files[:MAX_FILES]
-        if len(files) < 2 or not output.summary.strip():
+        if len(files) < minimum or not output.summary.strip():
             return None
         steps = [s.strip() for s in output.run_steps if s.strip()]
         return CodePlan(summary=output.summary.strip(), files=files, run_steps=steps)

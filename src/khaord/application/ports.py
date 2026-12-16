@@ -8,6 +8,7 @@ from khaord.domain.project import Project
 from khaord.domain.requirement_set import RequirementSet
 from khaord.domain.architecture import ArchitectureDocument
 from khaord.domain.code_build import CodeBuild
+from khaord.domain.qa_review import QaReview
 from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run
 from khaord.domain.user import User
@@ -108,6 +109,14 @@ class ArchitectureRepository(Protocol):
     def add(self, document: ArchitectureDocument) -> ArchitectureDocument: ...
 
     def list_by_project(self, project_id: UUID) -> list[ArchitectureDocument]:
+        """Newest version first."""
+        ...
+
+
+class QaReviewRepository(Protocol):
+    def add(self, review: QaReview) -> QaReview: ...
+
+    def list_by_project(self, project_id: UUID) -> list[QaReview]:
         """Newest version first."""
         ...
 

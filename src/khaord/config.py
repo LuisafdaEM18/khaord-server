@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     development_model: str = "gemini-3.5-flash-lite"
     development_fallback_provider: Literal["gemini", "groq", "ollama", "deepseek", "none"] = "groq"
     development_fallback_model: str = "openai/gpt-oss-20b"
+    # QA reads a whole build in one call. Flash (not Lite) has the context; its free quota is small.
+    qa_model: str = "gemini-3.8-flash"
 
     # Web search for the research agent. Free key at https://app.tavily.com (1,000 searches a month).
     # Without it, the agent still writes a report, from the model's own knowledge and without links.
@@ -80,6 +82,7 @@ class Settings(BaseSettings):
         "architecture_model",
         "development_model",
         "development_fallback_model",
+        "qa_model",
     )
     @classmethod
     def ollama_value_is_present(cls, value: str) -> str:

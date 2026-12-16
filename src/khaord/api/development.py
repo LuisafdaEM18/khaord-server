@@ -47,7 +47,9 @@ class DevelopmentStateResponse(BaseModel):
 class AgentNote(BaseModel):
     """What the person wants changed on a new version. Empty on the first run."""
 
-    note: str = Field(default="", max_length=2000)
+    note: str = Field(default="", max_length=8000)
+    #: True when the note is a QA correction: rewrite only those files and keep the rest.
+    revise: bool = False
 
 
 def _response(build: CodeBuild | None) -> DevelopmentStateResponse:
@@ -93,7 +95,7 @@ def start_development(
 ):
     """Start writing a new version of the code. Answers at once; the files are written afterwards."""
     try:
-        build = service.start(user.id, project_id, body.note if body else "")
+        build = service.start(user.id, project_id, body.note if body else "", revise=bool(body and body.revise))
     except ResourceNotFound as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except (DevelopmentNotReady, DevelopmentInProgress) as exc:

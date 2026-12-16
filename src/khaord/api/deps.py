@@ -14,12 +14,14 @@ from khaord.application.requirements import RequirementsService
 from khaord.application.research import ResearchService
 from khaord.application.architecture import ArchitectureService
 from khaord.application.development import DevelopmentService
+from khaord.application.qa import QaService
 from khaord.domain.user import User
 from khaord.infrastructure.db.repositories import (
     SqlAlchemyArchitectureRepository,
     SqlAlchemyClarificationRepository,
     SqlAlchemyCodeBuildRepository,
     SqlAlchemyProjectRepository,
+    SqlAlchemyQaReviewRepository,
     SqlAlchemyRequirementSetRepository,
     SqlAlchemyResearchReportRepository,
     SqlAlchemyRunRepository,
@@ -29,11 +31,13 @@ from khaord.infrastructure.db.session import SessionLocal
 from khaord.infrastructure.llm.models import (
     architecture_language_model,
     development_language_models,
+    qa_language_model,
     requirements_language_model,
     research_language_model,
 )
 from khaord.infrastructure.ollama.agents.architecture import ArchitectureAgent
 from khaord.infrastructure.ollama.agents.development import DevelopmentAgent
+from khaord.infrastructure.ollama.agents.qa import QaAgent
 from khaord.infrastructure.ollama.agents.requirements import RequirementsAgent
 from khaord.infrastructure.ollama.agents.research import ResearchAgent
 from khaord.infrastructure.ollama.client import language_model
@@ -114,6 +118,16 @@ def _development_service(session: Session) -> DevelopmentService:
     )
 
 
+def get_qa_service(session: SessionDep) -> QaService:
+    return QaService(
+        projects=SqlAlchemyProjectRepository(session),
+        requirement_sets=SqlAlchemyRequirementSetRepository(session),
+        builds=SqlAlchemyCodeBuildRepository(session),
+        reviews=SqlAlchemyQaReviewRepository(session),
+        reviewer=QaAgent(qa_language_model),
+    )
+
+
 def get_development_service(session: SessionDep) -> DevelopmentService:
     return _development_service(session)
 
@@ -135,6 +149,7 @@ RequirementsServiceDep = Annotated[RequirementsService, Depends(get_requirements
 ResearchServiceDep = Annotated[ResearchService, Depends(get_research_service)]
 ArchitectureServiceDep = Annotated[ArchitectureService, Depends(get_architecture_service)]
 DevelopmentServiceDep = Annotated[DevelopmentService, Depends(get_development_service)]
+QaServiceDep = Annotated[QaService, Depends(get_qa_service)]
 BuildRunnerDep = Annotated[Callable[[UUID], None], Depends(get_build_runner)]
 
 

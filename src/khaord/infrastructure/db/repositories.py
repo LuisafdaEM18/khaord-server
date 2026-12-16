@@ -10,6 +10,7 @@ from khaord.domain.architecture import ArchitectureDocument
 from khaord.domain.clarification import Clarification
 from khaord.domain.code_build import CodeBuild
 from khaord.domain.project import Project
+from khaord.domain.qa_review import QaReview
 from khaord.domain.requirement_set import RequirementSet
 from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run
@@ -21,6 +22,8 @@ from khaord.infrastructure.db.mappers import (
     to_clarification_model,
     to_code_build,
     to_code_build_model,
+    to_qa_review,
+    to_qa_review_model,
     to_project,
     to_project_model,
     to_requirement_set,
@@ -37,6 +40,7 @@ from khaord.infrastructure.db.models import (
     ClarificationModel,
     CodeBuildModel,
     ProjectModel,
+    QaReviewModel,
     RequirementSetModel,
     ResearchReportModel,
     RunModel,
@@ -257,3 +261,22 @@ class SqlAlchemyCodeBuildRepository:
         row = self._session.merge(to_code_build_model(build))
         self._session.flush()
         return to_code_build(row)
+
+
+class SqlAlchemyQaReviewRepository:
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def add(self, review: QaReview) -> QaReview:
+        row = to_qa_review_model(review)
+        self._session.add(row)
+        self._session.flush()
+        return to_qa_review(row)
+
+    def list_by_project(self, project_id: UUID) -> list[QaReview]:
+        rows = self._session.scalars(
+            select(QaReviewModel)
+            .where(QaReviewModel.project_id == project_id)
+            .order_by(QaReviewModel.version.desc())
+        )
+        return [to_qa_review(row) for row in rows]

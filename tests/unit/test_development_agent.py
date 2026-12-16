@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -59,6 +60,41 @@ def test_plan_keeps_only_safe_unique_paths_and_earlier_dependencies() -> None:
     assert [f.path for f in plan.files] == ["backend/db.js", "backend/server.js", "frontend/later.js"]
     assert plan.files[1].depends_on == ["backend/db.js"]  # a later file can't be read yet
     assert plan.run_steps == ["npm install"]
+
+
+def test_a_revision_accepts_one_file_and_keeps_a_dependency_from_the_previous_version() -> None:
+    raw = json.dumps({
+        "summary": "Corrige la validación.",
+        "files": [{"path": "backend/server.js", "purpose": "Valida", "depends_on": ["backend/db.js"]}],
+        "run_steps": ["npm start"],
+    })
+    model = Model(raw)
+    brief = replace(
+        BRIEF,
+        revise=True,
+        previous=(("backend/db.js", "const db = 1\n", "gemini/x"), ("backend/server.js", "const old = 1\n", "gemini/x")),
+    )
+
+    plan = DevelopmentAgent([("gemini/x", model)]).plan(brief)
+
+    assert [file.path for file in plan.files] == ["backend/server.js"]
+    assert plan.files[0].depends_on == ["backend/db.js"]
+    sent = model.calls[0]["messages"][1].content
+    assert "No armes una aplicación nueva." in sent
+    assert "- backend/db.js" in sent
+
+
+def test_a_revision_sends_the_current_file_and_asks_to_keep_what_works() -> None:
+    model = Model("const fixed = 1\n")
+    server = PlannedFile("backend/server.js", "Valida")
+    brief = replace(BRIEF, revise=True, previous=(("backend/server.js", "const old = 1\n", "gemini/x"),))
+
+    written = DevelopmentAgent([("gemini/x", model)]).write(brief, PLAN, server, {})
+
+    prompt = model.calls[0]["messages"]
+    assert "consérvalo y cambia solo lo que piden los hallazgos" in prompt[0].content
+    assert "Versión actual de `backend/server.js`:\nconst old = 1" in prompt[1].content
+    assert written.content == "const fixed = 1\n"
 
 
 def test_write_sends_the_dependencies_strips_fences_and_names_the_model() -> None:

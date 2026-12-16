@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from khaord.application.development import README, DevelopmentService
+from khaord.application.development import README, CodePlan, DevelopmentService, PlannedFile
 from khaord.application.exceptions import DevelopmentInProgress, DevelopmentNotReady, ResourceNotFound
 from khaord.domain.code_build import CodeBuildStatus
 from khaord.domain.requirement_set import RequirementSetStatus
@@ -68,6 +68,30 @@ def test_start_saves_a_running_build_and_run_writes_every_file() -> None:
     assert developer.written[1] == ("backend/server.js", {"backend/db.js": "// backend/db.js\n"})
     assert len(commits) >= 4  # start, plan, one per file, end
     assert service.get_build(USER, project.id) == done
+
+
+def test_a_revision_rewrites_only_the_planned_files_and_keeps_the_rest() -> None:
+    revise = CodePlan(
+        "Corrige la validación.",
+        [PlannedFile("backend/server.js", "Valida la reserva", depends_on=["backend/db.js"])],
+        ["npm start"],
+    )
+    service, projects, sets, documents, _builds, developer, _commits = service_with(ScriptedDeveloper(revise_plan=revise))
+    project = ready_project(projects, sets, documents)
+
+    service.run(service.start(USER, project.id).id)
+    done = service.run(service.start(USER, project.id, "RF-01 no cumple: valida la fecha", revise=True).id)
+
+    assert developer.briefs[1].revise is True
+    assert developer.briefs[1].note == "RF-01 no cumple: valida la fecha"
+    assert any(path == "backend/db.js" for path, _content, _model in developer.briefs[1].previous)
+    assert [file["path"] for file in done.files] == ["backend/server.js", "backend/db.js", README]
+    kept = next(file for file in done.files if file["path"] == "backend/db.js")
+    assert kept["content"] == "// backend/db.js\n" and kept["model"] == "gemini/test"
+    assert done.files[0]["content"] == "// backend/server.js\n"
+    readme_text = done.files[-1]["content"]
+    assert "Valida la reserva" in readme_text and "Se conserva de la versión anterior." in readme_text
+    assert developer.written[-1][1]["backend/db.js"] == "// backend/db.js\n"
 
 
 def test_one_build_at_a_time_and_a_new_version_after() -> None:

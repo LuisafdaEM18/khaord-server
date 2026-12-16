@@ -14,6 +14,7 @@ def build_language_model(
     model: str,
     *,
     max_completion_tokens: int | None = None,
+    timeout_seconds: float | None = None,
 ) -> OpenAICompatibleLanguageModel:
     """The client for one agent, from its provider and model in .env."""
     if provider == "groq":
@@ -29,7 +30,7 @@ def build_language_model(
         return OpenAICompatibleLanguageModel(
             base_url=settings.gemini_base_url,
             model=model,
-            timeout_seconds=settings.llm_timeout_seconds,
+            timeout_seconds=timeout_seconds or settings.llm_timeout_seconds,
             api_key=settings.gemini_api_key,
             requires_key=True,
             max_completion_tokens=max_completion_tokens,
@@ -81,3 +82,11 @@ if settings.development_fallback_provider != "none":
     development_language_models.append(
         _development_model(settings.development_fallback_provider, settings.development_fallback_model)
     )
+
+#: One review can think for a while. 180s and a wide completion leave room for the JSON after that.
+qa_language_model = build_language_model(
+    "gemini",
+    settings.qa_model,
+    max_completion_tokens=8192,
+    timeout_seconds=180.0,
+)

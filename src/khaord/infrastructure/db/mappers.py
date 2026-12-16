@@ -1,4 +1,5 @@
 from khaord.domain.architecture import ArchitectureDocument
+from khaord.domain.qa_review import QaReview
 from khaord.domain.clarification import Clarification
 from khaord.domain.code_build import CodeBuild, CodeBuildStatus
 from khaord.domain.project import Project, ProjectStatus
@@ -11,6 +12,7 @@ from khaord.infrastructure.db.models import (
     ClarificationModel,
     CodeBuildModel,
     ProjectModel,
+    QaReviewModel,
     RequirementSetModel,
     ResearchReportModel,
     RunModel,
@@ -229,4 +231,26 @@ def to_code_build_model(build: CodeBuild) -> CodeBuildModel:
         created_at=build.created_at,
         updated_at=build.updated_at,
         finished_at=build.finished_at,
+    )
+
+
+def to_qa_review(row: QaReviewModel) -> QaReview:
+    return QaReview(
+        id=row.id,
+        project_id=row.project_id,
+        code_build_id=row.code_build_id,
+        version=row.version,
+        content=dict(row.content or {}),
+        created_at=row.created_at,
+    )
+
+
+def to_qa_review_model(review: QaReview) -> QaReviewModel:
+    return QaReviewModel(
+        id=review.id,
+        project_id=review.project_id,
+        code_build_id=review.code_build_id,
+        version=review.version,
+        content=dict(review.content),
+        created_at=review.created_at,
     )

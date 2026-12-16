@@ -205,14 +205,17 @@ CODE_PLAN = CodePlan(
 class ScriptedDeveloper:
     """Plans CODE_PLAN and writes `// <path>` for each file. `fail_on` makes that file fail."""
 
-    def __init__(self, plan: CodePlan = CODE_PLAN, fail_on: str | None = None) -> None:
+    def __init__(self, plan: CodePlan = CODE_PLAN, fail_on: str | None = None, revise_plan: CodePlan | None = None) -> None:
         self._plan = plan
         self._fail_on = fail_on
+        self._revise_plan = revise_plan
         self.briefs: list[Brief] = []
         self.written: list[tuple[str, dict]] = []
 
     def plan(self, brief: Brief) -> CodePlan:
         self.briefs.append(brief)
+        if brief.revise and self._revise_plan is not None:
+            return self._revise_plan
         return self._plan
 
     def write(self, brief: Brief, plan: CodePlan, file: PlannedFile, written: dict[str, str]) -> WrittenFile:
