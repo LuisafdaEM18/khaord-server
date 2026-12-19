@@ -57,7 +57,7 @@ Cada agente nuevo es una clase en `infrastructure/ollama/agents` con `name` y un
 
 ### Modelo de cada agente
 
-Cada agente tiene su bloque en `.env`: dónde corre (`groq` u `ollama`) y qué modelo usa. Arquitectura y Desarrollo aceptan además `deepseek`, que se cobra, y Desarrollo usa `gemini` (Google AI Studio, gratis). Cambiar un agente a local es cambiar esas dos líneas, sin tocar código.
+Cada agente tiene su bloque en `.env`: dónde corre (`groq` u `ollama`) y qué modelo usa. Arquitectura y Desarrollo aceptan además `deepseek`, que se cobra, y Desarrollo y QA usan `gemini` (Google AI Studio, gratis). Cambiar un agente a local es cambiar esas dos líneas, sin tocar código.
 
 | Agente | Variables | Valor por defecto |
 | --- | --- | --- |
@@ -66,10 +66,12 @@ Cada agente tiene su bloque en `.env`: dónde corre (`groq` u `ollama`) y qué m
 | Arquitectura | `ARCHITECTURE_PROVIDER`, `ARCHITECTURE_MODEL` | `groq`, `qwen/qwen3.8-27b` |
 | Desarrollo | `DEVELOPMENT_PROVIDER`, `DEVELOPMENT_MODEL` | `gemini`, `gemini-3.5-flash-lite` |
 | Desarrollo (respaldo) | `DEVELOPMENT_FALLBACK_PROVIDER`, `DEVELOPMENT_FALLBACK_MODEL` | `groq`, `openai/gpt-oss-20b` (`none` lo apaga) |
+| QA | `QA_PROVIDER`, `QA_MODEL` | `gemini`, `gemini-3.8-flash` |
+| QA (respaldo) | `QA_FALLBACK_PROVIDER`, `QA_FALLBACK_MODEL` | `groq`, `openai/gpt-oss-120b` (`none` lo apaga) |
 
 Para pasar un agente al Ollama local, sin costo y sin cupo: `ARCHITECTURE_PROVIDER=ollama` y `ARCHITECTURE_MODEL=gemma2:9b` (necesita unos 8 GB de RAM libres). Un modelo local de ese tamaño se deja detalles del informe; Groq gratis aguanta el plano mejor.
 
-El plan gratis de Groq da 200.000 tokens al día **por modelo**, con la misma `GROQ_API_KEY`. Requisitos e Investigación comparten `openai/gpt-oss-120b`. Arquitectura usa `qwen/qwen3.8-27b` para tener su propio cupo. Los tres aceptan JSON estricto. Si el cupo del día se acaba, el agente responde que no está disponible hasta que se reinicie.
+El plan gratis de Groq da 200.000 tokens al día **por modelo**, con la misma `GROQ_API_KEY`. Requisitos e Investigación comparten `openai/gpt-oss-120b`, que también es el respaldo de QA. Arquitectura usa `qwen/qwen3.8-27b` para tener su propio cupo. Los tres aceptan JSON estricto. Si el cupo del día se acaba, el agente responde que no está disponible hasta que se reinicie.
 
 ### Búsqueda web del agente de investigación
 
@@ -171,6 +173,8 @@ Con PostgreSQL y el modelo de Requisitos disponibles la respuesta es `200` y `"s
 | `GET` | `/projects/{id}/development` | Bearer. Última versión: `status` (`running`, `completed`, `failed`), el plan y los archivos escritos hasta ahora |
 | `POST` | `/projects/{id}/development/approve` | Bearer. Confirma la última versión terminada. `409` mientras se escribe o si falló |
 | `GET` | `/projects/{id}/development/download` | Bearer. La última versión terminada como `.zip`. `409` si todavía no hay una |
+| `POST` | `/projects/{id}/qa` | Bearer. El agente revisa la última versión terminada del código y guarda una nueva revisión (`content.model` dice qué modelo la escribió). `409` si los requisitos no están aprobados o no hay código terminado; `503` si ningún modelo respondió |
+| `GET` | `/projects/{id}/qa` | Bearer. Última revisión, o `review: null` |
 
 ```bash
 curl -s -X POST http://127.0.0.1:8000/auth/register \
