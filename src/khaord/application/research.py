@@ -4,7 +4,7 @@ products, suitable technologies and risks, and saves a report the next agents bu
 Each run saves a new version; the newest one is the project's report."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Protocol
 from uuid import UUID, uuid4
@@ -49,6 +49,16 @@ class ResearchService:
         project = self._own_project(user_id, project_id)
         reports = self._reports.list_by_project(project.id)
         return reports[0] if reports else None
+
+    def approve(self, user_id: UUID, project_id: UUID) -> ResearchReport:
+        """Confirm the latest report, so the architecture can be designed from it. Repeating is harmless."""
+        project = self._own_project(user_id, project_id)
+        reports = self._reports.list_by_project(project.id)
+        if not reports:
+            raise ResearchNotReady("Research the project before approving the report")
+        if reports[0].approved_at is not None:
+            return reports[0]
+        return self._reports.save(replace(reports[0], approved_at=datetime.now(timezone.utc)))
 
     def research(self, user_id: UUID, project_id: UUID, note: str = "") -> ResearchReport:
         project = self._own_project(user_id, project_id)

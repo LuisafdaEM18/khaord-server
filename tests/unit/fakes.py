@@ -179,7 +179,8 @@ class Builds(_Store):
         return sorted((b for b in self.rows.values() if b.project_id == project_id), key=lambda b: b.version, reverse=True)
 
 
-def make_document(documents: Documents, project: Project) -> ArchitectureDocument:
+def make_document(documents: Documents, project: Project, *, approved: bool = True) -> ArchitectureDocument:
+    """An architecture, confirmed by default since code is only written from one."""
     return documents.add(
         ArchitectureDocument(
             id=uuid4(),
@@ -188,6 +189,7 @@ def make_document(documents: Documents, project: Project) -> ArchitectureDocumen
             version=len(documents.list_by_project(project.id)) + 1,
             content=PLAN.content,
             created_at=datetime.now(timezone.utc),
+            approved_at=datetime.now(timezone.utc) if approved else None,
         )
     )
 

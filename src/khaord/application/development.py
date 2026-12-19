@@ -111,6 +111,17 @@ class DevelopmentService:
         builds = self._builds.list_by_project(project.id)
         return self._expire_if_stale(builds[0]) if builds else None
 
+    def approve(self, user_id: UUID, project_id: UUID) -> CodeBuild:
+        """Confirm the latest finished build. Repeating is harmless."""
+        project = self._own_project(user_id, project_id)
+        builds = self._builds.list_by_project(project.id)
+        latest = self._expire_if_stale(builds[0]) if builds else None
+        if latest is None or latest.status is not CodeBuildStatus.COMPLETED:
+            raise DevelopmentNotReady("Finish writing the code before approving it")
+        if latest.approved_at is not None:
+            return latest
+        return self._save(latest, approved_at=_now())
+
     def start(self, user_id: UUID, project_id: UUID, note: str = "", *, revise: bool = False) -> CodeBuild:
         """Save a new build in `running`. The caller then runs `run(build.id)` in the background.
 
@@ -124,6 +135,8 @@ class DevelopmentService:
         documents = self._documents.list_by_project(project.id)
         if not documents:
             raise DevelopmentNotReady("Design the architecture before writing code")
+        if documents[0].approved_at is None:
+            raise DevelopmentNotReady("Approve the architecture before writing code")
 
         previous = self._builds.list_by_project(project.id)
         if previous and self._expire_if_stale(previous[0]).status is CodeBuildStatus.RUNNING:
