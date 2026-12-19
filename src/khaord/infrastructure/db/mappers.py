@@ -164,6 +164,7 @@ def to_research_report(row: ResearchReportModel) -> ResearchReport:
         sources=list(row.sources or []),
         searched_web=row.searched_web,
         created_at=row.created_at,
+        approved_at=row.approved_at,
     )
 
 
@@ -177,6 +178,7 @@ def to_research_report_model(report: ResearchReport) -> ResearchReportModel:
         sources=list(report.sources),
         searched_web=report.searched_web,
         created_at=report.created_at,
+        approved_at=report.approved_at,
     )
 
 
@@ -188,6 +190,7 @@ def to_architecture_document(row: ArchitectureDocumentModel) -> ArchitectureDocu
         version=row.version,
         content=dict(row.content or {}),
         created_at=row.created_at,
+        approved_at=row.approved_at,
     )
 
 
@@ -199,6 +202,7 @@ def to_architecture_document_model(document: ArchitectureDocument) -> Architectu
         version=document.version,
         content=dict(document.content),
         created_at=document.created_at,
+        approved_at=document.approved_at,
     )
 
 
@@ -215,6 +219,7 @@ def to_code_build(row: CodeBuildModel) -> CodeBuild:
         created_at=row.created_at,
         updated_at=row.updated_at,
         finished_at=row.finished_at,
+        approved_at=row.approved_at,
     )
 
 
@@ -231,6 +236,7 @@ def to_code_build_model(build: CodeBuild) -> CodeBuildModel:
         created_at=build.created_at,
         updated_at=build.updated_at,
         finished_at=build.finished_at,
+        approved_at=build.approved_at,
     )
 
 

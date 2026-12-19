@@ -18,3 +18,5 @@ class ArchitectureDocument:
     version: int
     content: dict[str, Any]
     created_at: datetime
+    #: When the person confirmed it; code is written only from an approved architecture.
+    approved_at: datetime | None = None

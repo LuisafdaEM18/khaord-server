@@ -207,6 +207,11 @@ class SqlAlchemyResearchReportRepository:
         self._session.flush()
         return to_research_report(row)
 
+    def save(self, report: ResearchReport) -> ResearchReport:
+        row = self._session.merge(to_research_report_model(report))
+        self._session.flush()
+        return to_research_report(row)
+
     def list_by_project(self, project_id: UUID) -> list[ResearchReport]:
         rows = self._session.scalars(
             select(ResearchReportModel)
@@ -223,6 +228,11 @@ class SqlAlchemyArchitectureRepository:
     def add(self, document: ArchitectureDocument) -> ArchitectureDocument:
         row = to_architecture_document_model(document)
         self._session.add(row)
+        self._session.flush()
+        return to_architecture_document(row)
+
+    def save(self, document: ArchitectureDocument) -> ArchitectureDocument:
+        row = self._session.merge(to_architecture_document_model(document))
         self._session.flush()
         return to_architecture_document(row)
 
