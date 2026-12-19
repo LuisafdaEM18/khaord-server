@@ -20,6 +20,8 @@ class ArchitectureDocumentResponse(BaseModel):
     research_report_id: UUID | None
     content: dict[str, Any]
     created_at: datetime
+    #: Null until the person confirms the plan; the development agent needs it.
+    approved_at: datetime | None
 
 
 class ArchitectureStateResponse(BaseModel):
@@ -38,6 +40,7 @@ def _response(document: ArchitectureDocument | None) -> ArchitectureStateRespons
             research_report_id=document.research_report_id,
             content=document.content,
             created_at=document.created_at,
+            approved_at=document.approved_at,
         )
     )
 
@@ -72,3 +75,14 @@ def start_architecture(project_id: UUID, user: CurrentUser, service: Architectur
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ModelUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@router.post("/projects/{project_id}/architecture/approve", response_model=ArchitectureStateResponse)
+def approve_architecture(project_id: UUID, user: CurrentUser, service: ArchitectureServiceDep):
+    """Confirm the latest architecture. Code is written only from an approved one."""
+    try:
+        return _response(service.approve(user.id, project_id))
+    except ResourceNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ArchitectureNotReady as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc

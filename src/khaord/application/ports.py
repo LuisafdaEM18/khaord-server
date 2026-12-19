@@ -100,6 +100,8 @@ class WebSearcher(Protocol):
 class ResearchReportRepository(Protocol):
     def add(self, report: ResearchReport) -> ResearchReport: ...
 
+    def save(self, report: ResearchReport) -> ResearchReport: ...
+
     def list_by_project(self, project_id: UUID) -> list[ResearchReport]:
         """Newest version first."""
         ...
@@ -107,6 +109,8 @@ class ResearchReportRepository(Protocol):
 
 class ArchitectureRepository(Protocol):
     def add(self, document: ArchitectureDocument) -> ArchitectureDocument: ...
+
+    def save(self, document: ArchitectureDocument) -> ArchitectureDocument: ...
 
     def list_by_project(self, project_id: UUID) -> list[ArchitectureDocument]:
         """Newest version first."""

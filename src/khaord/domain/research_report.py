@@ -21,3 +21,5 @@ class ResearchReport:
     sources: list[dict[str, str]]
     searched_web: bool
     created_at: datetime
+    #: When the person confirmed it; the architecture is designed only from an approved report.
+    approved_at: datetime | None = None

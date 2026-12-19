@@ -36,6 +36,8 @@ class CodeBuildResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     finished_at: datetime | None
+    #: Null until the person confirms the finished code.
+    approved_at: datetime | None
 
 
 class DevelopmentStateResponse(BaseModel):
@@ -67,6 +69,7 @@ def _response(build: CodeBuild | None) -> DevelopmentStateResponse:
             created_at=build.created_at,
             updated_at=build.updated_at,
             finished_at=build.finished_at,
+            approved_at=build.approved_at,
         )
     )
 
@@ -102,6 +105,17 @@ def start_development(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     background.add_task(run, build.id)
     return _response(build)
+
+
+@router.post("/projects/{project_id}/development/approve", response_model=DevelopmentStateResponse)
+def approve_development(project_id: UUID, user: CurrentUser, service: DevelopmentServiceDep):
+    """Confirm the latest finished build. `409` while it is still being written or if it failed."""
+    try:
+        return _response(service.approve(user.id, project_id))
+    except ResourceNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except DevelopmentNotReady as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.get("/projects/{project_id}/development/download")

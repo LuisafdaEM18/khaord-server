@@ -12,7 +12,7 @@ Este repositorio contiene la API, la orquestación de agentes y la persistencia.
 4. El usuario revisa los requisitos y los **aprueba, edita o rechaza**.
 5. Todo queda guardado para poder pausar y retomar el proceso.
 
-El **agente de investigación** busca productos parecidos, tecnologías y riesgos cuando los requisitos ya están aprobados. El **agente de arquitectura** toma esos requisitos y el informe, y deja el plano (pantallas, datos y API) que el siguiente agente programará. El **agente de desarrollo** convierte ese plano en el código de una app pequeña, archivo por archivo y en segundo plano, y lo entrega como `.zip`. QA viene después. Todos viven en `infrastructure/ollama/agents` y usan el puerto `LanguageModel`; cada uno elige en `.env` si su modelo corre en Groq (plan gratis) o en el Ollama local.
+El **agente de investigación** busca productos parecidos, tecnologías y riesgos cuando los requisitos ya están aprobados. El **agente de arquitectura** toma esos requisitos y el informe, y deja el plano (pantallas, datos y API) que el siguiente agente programará. El **agente de desarrollo** convierte ese plano en el código de una app pequeña, archivo por archivo y en segundo plano, y lo entrega como `.zip`. El **agente de QA** revisa el código terminado y le devuelve a Desarrollo solo lo que hay que corregir. Todos viven en `infrastructure/ollama/agents` y usan el puerto `LanguageModel`; cada uno elige en `.env` si su modelo corre en Groq (plan gratis) o en el Ollama local.
 
 ## Stack
 
@@ -163,8 +163,13 @@ Con PostgreSQL y el modelo de Requisitos disponibles la respuesta es `200` y `"s
 | `POST` | `/requirement-sets/{id}/reject` | Bearer. Descarta el borrador y pide uno nuevo con un comentario |
 | `POST` | `/projects/{id}/research` | Bearer. El agente investiga y guarda una nueva versión del informe (unos segundos). `409` si los requisitos no están aprobados |
 | `GET` | `/projects/{id}/research` | Bearer. Última versión del informe, o `report: null` si todavía no hay |
-| `POST` | `/projects/{id}/development` | Bearer. Empieza a escribir una nueva versión del código y responde `202` enseguida. `409` sin requisitos aprobados y plano de arquitectura, o si ya hay una en curso |
+| `POST` | `/projects/{id}/research/approve` | Bearer. Confirma la última versión del informe (`approved_at`). `409` si todavía no hay informe |
+| `POST` | `/projects/{id}/architecture` | Bearer. El agente diseña una nueva versión del plano. `409` si la investigación no está aprobada |
+| `GET` | `/projects/{id}/architecture` | Bearer. Última versión del plano, o `document: null` |
+| `POST` | `/projects/{id}/architecture/approve` | Bearer. Confirma la última versión del plano. `409` si todavía no hay plano |
+| `POST` | `/projects/{id}/development` | Bearer. Empieza a escribir una nueva versión del código y responde `202` enseguida. `409` si la arquitectura no está aprobada o si ya hay una en curso |
 | `GET` | `/projects/{id}/development` | Bearer. Última versión: `status` (`running`, `completed`, `failed`), el plan y los archivos escritos hasta ahora |
+| `POST` | `/projects/{id}/development/approve` | Bearer. Confirma la última versión terminada. `409` mientras se escribe o si falló |
 | `GET` | `/projects/{id}/development/download` | Bearer. La última versión terminada como `.zip`. `409` si todavía no hay una |
 
 ```bash
@@ -179,6 +184,19 @@ curl -s -X POST http://127.0.0.1:8000/auth/login \
 curl -s http://127.0.0.1:8000/projects \
   -H "Authorization: Bearer <token>"
 ```
+
+### Aprobación de cada paso
+
+La persona confirma cada resultado antes de que el siguiente agente lo use, y esa confirmación queda en el servidor (`approved_at`), no en el navegador: se ve igual desde cualquier equipo.
+
+| Paso | Se confirma con | Lo necesita |
+| --- | --- | --- |
+| Requisitos | `POST /requirement-sets/{id}/approve` | Investigación |
+| Investigación | `POST /projects/{id}/research/approve` | Arquitectura |
+| Arquitectura | `POST /projects/{id}/architecture/approve` | Desarrollo |
+| Desarrollo | `POST /projects/{id}/development/approve` | (informativo; QA no lo exige porque revisa cada corrección) |
+
+Una versión nueva de un paso empieza sin confirmar. Confirmar dos veces no cambia nada.
 
 ## Pruebas
 

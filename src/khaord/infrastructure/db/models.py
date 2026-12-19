@@ -154,6 +154,7 @@ class ResearchReportModel(Base):
     sources: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
     searched_web: Mapped[bool] = mapped_column(Boolean, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ArchitectureDocumentModel(Base):
@@ -177,6 +178,7 @@ class ArchitectureDocumentModel(Base):
     version: Mapped[int] = mapped_column(nullable=False)
     content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class CodeBuildModel(Base):
@@ -204,6 +206,7 @@ class CodeBuildModel(Base):
     files: Mapped[list[dict[str, str]]] = mapped_column(JSONB, nullable=False)
     error_message: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

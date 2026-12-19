@@ -19,7 +19,8 @@ from tests.unit.fakes import (
 USER = uuid4()
 
 
-def make_report(reports: Reports, project, requirement_set) -> ResearchReport:
+def make_report(reports: Reports, project, requirement_set, *, approved: bool = True) -> ResearchReport:
+    """A research report, confirmed by default since the architecture only starts from one."""
     from datetime import datetime, timezone
 
     return reports.add(
@@ -32,6 +33,7 @@ def make_report(reports: Reports, project, requirement_set) -> ResearchReport:
             sources=[],
             searched_web=True,
             created_at=datetime.now(timezone.utc),
+            approved_at=datetime.now(timezone.utc) if approved else None,
         )
     )
 

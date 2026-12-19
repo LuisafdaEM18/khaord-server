@@ -6,7 +6,7 @@ in the client before treating it as approved.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Protocol
 from uuid import UUID, uuid4
@@ -56,6 +56,16 @@ class ArchitectureService:
         documents = self._documents.list_by_project(project.id)
         return documents[0] if documents else None
 
+    def approve(self, user_id: UUID, project_id: UUID) -> ArchitectureDocument:
+        """Confirm the latest architecture, so code can be written from it. Repeating is harmless."""
+        project = self._own_project(user_id, project_id)
+        documents = self._documents.list_by_project(project.id)
+        if not documents:
+            raise ArchitectureNotReady("Design the architecture before approving it")
+        if documents[0].approved_at is not None:
+            return documents[0]
+        return self._documents.save(replace(documents[0], approved_at=datetime.now(timezone.utc)))
+
     def design(self, user_id: UUID, project_id: UUID, note: str = "") -> ArchitectureDocument:
         project = self._own_project(user_id, project_id)
         sets = self._sets.list_by_project(project.id)
@@ -66,6 +76,8 @@ class ArchitectureService:
         if not reports:
             raise ArchitectureNotReady("Research the project before designing the architecture")
         report = reports[0]
+        if report.approved_at is None:
+            raise ArchitectureNotReady("Approve the research before designing the architecture")
 
         plan = self._architect.design(project.idea_description, current.items, report.content, note.strip())
         previous = self._documents.list_by_project(project.id)

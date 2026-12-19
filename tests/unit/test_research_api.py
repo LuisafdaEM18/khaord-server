@@ -66,3 +66,17 @@ def test_errors_map_to_http_codes(setup) -> None:
     project = make_project(projects, USER.id)
     make_requirement_set(sets, project, RequirementSetStatus.APPROVED)
     assert client.post(f"/projects/{project.id}/research").status_code == 503
+
+
+def test_approve_confirms_the_latest_report(setup) -> None:
+    client, projects, sets, _ = setup
+    project = make_project(projects, USER.id)
+    assert client.post(f"/projects/{project.id}/research/approve").status_code == 409
+
+    make_requirement_set(sets, project, RequirementSetStatus.APPROVED)
+    assert client.post(f"/projects/{project.id}/research").json()["report"]["approved_at"] is None
+    approved = client.post(f"/projects/{project.id}/research/approve")
+    assert approved.status_code == 200
+    assert approved.json()["report"]["approved_at"] is not None
+    assert client.get(f"/projects/{project.id}/research").json()["report"]["approved_at"] is not None
+    assert client.post(f"/projects/{uuid4()}/research/approve").status_code == 404

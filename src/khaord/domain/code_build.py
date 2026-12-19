@@ -31,3 +31,5 @@ class CodeBuild:
     created_at: datetime
     updated_at: datetime
     finished_at: datetime | None
+    #: When the person confirmed the finished code.
+    approved_at: datetime | None = None

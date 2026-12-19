@@ -27,6 +27,8 @@ class ResearchReportResponse(BaseModel):
     sources: list[SourceResponse]
     searched_web: bool
     created_at: datetime
+    #: Null until the person confirms the report; the architecture needs it.
+    approved_at: datetime | None
 
 
 class ResearchStateResponse(BaseModel):
@@ -47,6 +49,7 @@ def _response(report: ResearchReport | None) -> ResearchStateResponse:
             sources=[SourceResponse(**source) for source in report.sources],
             searched_web=report.searched_web,
             created_at=report.created_at,
+            approved_at=report.approved_at,
         )
     )
 
@@ -81,3 +84,14 @@ def start_research(project_id: UUID, user: CurrentUser, service: ResearchService
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except ModelUnavailable as exc:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+
+
+@router.post("/projects/{project_id}/research/approve", response_model=ResearchStateResponse)
+def approve_research(project_id: UUID, user: CurrentUser, service: ResearchServiceDep):
+    """Confirm the latest report. The architecture is designed only from an approved one."""
+    try:
+        return _response(service.approve(user.id, project_id))
+    except ResourceNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ResearchNotReady as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
