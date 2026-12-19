@@ -88,3 +88,19 @@ def test_someone_elses_project_is_not_found(setup) -> None:
     for request in (client.get, client.post):
         assert request(f"/projects/{uuid4()}/development").status_code == 404
     assert client.get(f"/projects/{uuid4()}/development/download").status_code == 404
+
+
+def test_approve_needs_a_finished_build(setup) -> None:
+    client, projects, sets, documents, _ = setup
+    project = make_project(projects, USER.id)
+    make_requirement_set(sets, project, RequirementSetStatus.APPROVED)
+    make_document(documents, project, approved=False)
+
+    assert client.post(f"/projects/{project.id}/development").status_code == 409  # architecture not approved
+    assert client.post(f"/projects/{project.id}/development/approve").status_code == 409
+
+    make_document(documents, project)
+    client.post(f"/projects/{project.id}/development")  # runs right after the response in tests
+    approved = client.post(f"/projects/{project.id}/development/approve")
+    assert approved.status_code == 200 and approved.json()["build"]["approved_at"] is not None
+    assert client.post(f"/projects/{uuid4()}/development/approve").status_code == 404
