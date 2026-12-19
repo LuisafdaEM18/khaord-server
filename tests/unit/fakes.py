@@ -9,11 +9,13 @@ from khaord.application.requirements import Analysis, DraftRequirement, Question
 from khaord.application.architecture import ArchitecturePlan
 from khaord.application.development import Brief, CodePlan, PlannedFile, WrittenFile
 from khaord.application.exceptions import ModelUnavailable
+from khaord.application.qa import QaReport
 from khaord.application.research import ResearchFindings
 from khaord.domain.architecture import ArchitectureDocument
 from khaord.domain.clarification import Clarification
-from khaord.domain.code_build import CodeBuild
+from khaord.domain.code_build import CodeBuild, CodeBuildStatus
 from khaord.domain.project import Project, ProjectStatus
+from khaord.domain.qa_review import QaReview
 from khaord.domain.requirement_set import RequirementSet, RequirementSetStatus
 from khaord.domain.research_report import ResearchReport
 from khaord.domain.run import Run
@@ -225,3 +227,50 @@ class ScriptedDeveloper:
             raise ModelUnavailable("quota")
         self.written.append((file.path, dict(written)))
         return WrittenFile(content=f"// {file.path}\n", model="gemini/test")
+
+
+class Reviews(_Store):
+    def list_by_project(self, project_id: UUID) -> list[QaReview]:
+        return sorted((r for r in self.rows.values() if r.project_id == project_id), key=lambda r: r.version, reverse=True)
+
+
+def make_build(builds: Builds, project: Project, status: CodeBuildStatus = CodeBuildStatus.COMPLETED, files: list | None = None) -> CodeBuild:
+    now = datetime.now(timezone.utc)
+    return builds.add(
+        CodeBuild(
+            id=uuid4(),
+            project_id=project.id,
+            architecture_document_id=None,
+            version=len(builds.list_by_project(project.id)) + 1,
+            status=status,
+            plan={"summary": "App"},
+            files=[{"path": "src/App.jsx", "content": "export default 1\n", "model": "gemini/test"}] if files is None else files,
+            error_message=None,
+            created_at=now,
+            updated_at=now,
+            finished_at=now if status is not CodeBuildStatus.RUNNING else None,
+        )
+    )
+
+
+REVIEW = QaReport(
+    content={
+        "summary": "Cumple lo central.",
+        "verdict": "aprobar",
+        "checks": [{"requirement": "RF-01 Reserva de canchas", "status": "cumple", "note": "Hay formulario"}],
+        "findings": [],
+        "model": "gemini/test",
+    }
+)
+
+
+class ScriptedReviewer:
+    """Returns the same review every time and records the files it read."""
+
+    def __init__(self, report: QaReport = REVIEW) -> None:
+        self._report = report
+        self.calls: list[dict] = []
+
+    def review(self, idea: str, requirements: Sequence[dict], files: Sequence[dict]) -> QaReport:
+        self.calls.append({"idea": idea, "requirements": list(requirements), "files": list(files)})
+        return self._report

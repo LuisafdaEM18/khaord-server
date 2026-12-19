@@ -31,13 +31,13 @@ from khaord.infrastructure.db.session import SessionLocal
 from khaord.infrastructure.llm.models import (
     architecture_language_model,
     development_language_models,
-    qa_language_model,
+    qa_language_models,
     requirements_language_model,
     research_language_model,
 )
 from khaord.infrastructure.ollama.agents.architecture import ArchitectureAgent
 from khaord.infrastructure.ollama.agents.development import DevelopmentAgent
-from khaord.infrastructure.ollama.agents.qa import QaAgent
+from khaord.infrastructure.ollama.agents.qa import FALLBACK_FILE_CHARS, FALLBACK_TOTAL_CHARS, QaAgent, Reader
 from khaord.infrastructure.ollama.agents.requirements import RequirementsAgent
 from khaord.infrastructure.ollama.agents.research import ResearchAgent
 from khaord.infrastructure.ollama.client import language_model
@@ -118,13 +118,23 @@ def _development_service(session: Session) -> DevelopmentService:
     )
 
 
+def _qa_readers() -> list[Reader]:
+    readers = []
+    for name, model in qa_language_models:
+        if name.startswith("groq/"):
+            readers.append(Reader(name, model, FALLBACK_FILE_CHARS, FALLBACK_TOTAL_CHARS))
+        else:
+            readers.append(Reader(name, model))
+    return readers
+
+
 def get_qa_service(session: SessionDep) -> QaService:
     return QaService(
         projects=SqlAlchemyProjectRepository(session),
         requirement_sets=SqlAlchemyRequirementSetRepository(session),
         builds=SqlAlchemyCodeBuildRepository(session),
         reviews=SqlAlchemyQaReviewRepository(session),
-        reviewer=QaAgent(qa_language_model),
+        reviewer=QaAgent(_qa_readers()),
     )
 
 

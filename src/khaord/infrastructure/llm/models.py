@@ -83,10 +83,17 @@ if settings.development_fallback_provider != "none":
         _development_model(settings.development_fallback_provider, settings.development_fallback_model)
     )
 
-#: One review can think for a while. 180s and a wide completion leave room for the JSON after that.
-qa_language_model = build_language_model(
-    "gemini",
-    settings.qa_model,
-    max_completion_tokens=8192,
-    timeout_seconds=180.0,
-)
+def _qa_model(provider: Provider, model: str) -> tuple[str, OpenAICompatibleLanguageModel]:
+    if provider == "groq":
+        # Request and answer must fit Groq's free 8,000 tokens a minute.
+        return f"{provider}/{model}", build_language_model(provider, model, max_completion_tokens=3072)
+    # One review can think for a while. 180s and a wide completion leave room for the JSON after that.
+    return f"{provider}/{model}", build_language_model(
+        provider, model, max_completion_tokens=8192, timeout_seconds=180.0
+    )
+
+
+#: Tried in order on every review: the main model first, then the fallback.
+qa_language_models = [_qa_model(settings.qa_provider, settings.qa_model)]
+if settings.qa_fallback_provider != "none":
+    qa_language_models.append(_qa_model(settings.qa_fallback_provider, settings.qa_fallback_model))
